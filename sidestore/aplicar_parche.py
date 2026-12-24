@@ -22,7 +22,6 @@ def cambiar(archivo, cambios):
 
 cambiar("Dependencies/SideSign/Sources/Models/Entitlement.swift", [
     ('    static let freeEntitlements: Set<Entitlement> = [\n',
-     '    static let healthKit: Entitlement = "com.apple.developer.healthkit"\n\n'
      '    static let freeEntitlements: Set<Entitlement> = [\n        .healthKit,\n'),
     ('    static let paidEntitlements: Set<Entitlement> = [\n',
      '    static let paidEntitlements: Set<Entitlement> = [\n        .healthKit,\n'),
