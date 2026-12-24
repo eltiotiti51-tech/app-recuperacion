@@ -74,7 +74,7 @@ struct Motor {
             var c = Motor.carga(z.min)
             let estimado = z.cubierto < 0.4 * minutos
             if estimado {
-                let supuesta = minutos * (x.e.fuerza ? 1.5 : 2)
+                let supuesta = min(minutos, 120) * (x.e.fuerza ? 1.5 : 2)
                 extra += max(0, supuesta - c)
                 c = max(c, supuesta)
             }
@@ -235,7 +235,7 @@ struct Motor {
             }
             let resto = partes.first?.peso == 0.4 ? 0.3 : 0.25
             if let z = r.reposo?.z { partes.append((resto, -z)) }
-            if let n = r.noche { partes.append((resto, (n.puntaje - 72) / 14)) }
+            if let n = r.noche { partes.append((resto, (n.puntaje - 75) / 16)) }
             if let v = respDia[d] { r.respiracion = metrica(v, base(serieResp, antesDe: d, piso: 0.4)) }
             r.diasBase = dias0
             r.calibrando = dias0 < Motor.diasCalibrar

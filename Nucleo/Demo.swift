@@ -34,7 +34,7 @@ enum Demo {
                 if !sin {
                     let h = (t - t0) / 3600
                     let pico = h > 10.6 && h < 11.7 ? 14.0 * sin2((h - 10.6) / 1.1) : 0
-                    let v = durmiendo ? reposo + 1 + 5 * abs((t - a) / (b - a) - 0.6) : gym ? 122 + 20 * sin2((t - ge) / 400) : camina ? 104 : reposo + 15 + pico
+                    let v = durmiendo ? reposo + 1 + 5 * abs((t - a) / (b - a) - 0.6) : gym ? 122 + 20 * sin2((t - ge) / 400) : camina ? 104 : reposo + 21 + pico
                     d.pulso.append(Muestra(t: t, v: v + az.n(0, durmiendo ? 1.2 : 3)))
                 }
                 t += gym ? 20 : 240 + az.u() * 60

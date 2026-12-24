@@ -25,11 +25,11 @@ jobs:
         run: |
           set -o pipefail
           swift --version
-          (swift build -c release --static-swift-stdlib 2>&1 && .build/release/motor pruebas) | tee salida.txt
+          (swift build -c release --static-swift-stdlib 2>&1 && .build/release/motor pruebas) | tee /tmp/salida.txt
       - name: Dejar el resultado en la rama salida-motor
         if: always()
         run: |
-          mkdir out && cp salida.txt out/ && (cp .build/release/motor out/ && strip out/motor || true)
+          mkdir out && cp /tmp/salida.txt out/ && (cp .build/release/motor out/ && strip out/motor || true)
           cd out && git init -q -b salida-motor && git config user.name Claude && git config user.email noreply@anthropic.com
           git add -A && git commit -qm "Motor de cálculo para Linux"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" salida-motor

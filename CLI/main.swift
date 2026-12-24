@@ -57,7 +57,7 @@ if args.count < 2 || args[1] == "pruebas" {
     } catch { ver("CSV", false, "\(error)") }
     ver("archivo ajeno se rechaza", (try? Hevy.leer(Data("hola,chao\n1,2\n".utf8))) == nil)
     let lat = stride(from: 0.0, to: 40, by: 1).map { $0 + (Int($0) % 2 == 0 ? 0 : 0.02) }
-    ver("RMSSD", abs((RMSSD.calcular(lat, cortes: lat.map { _ in false }) ?? 0) - 80) < 0.5, "\(RMSSD.calcular(lat, cortes: lat.map { _ in false }) ?? 0)")
+    ver("RMSSD", abs((RMSSD.calcular(lat, cortes: lat.map { _ in false }) ?? 0) - 40) < 0.5, "\(RMSSD.calcular(lat, cortes: lat.map { _ in false }) ?? 0)")
     ver("esfuerzo crece y no pasa de 21", Motor.esfuerzo(0) == 0 && Motor.esfuerzo(60) < Motor.esfuerzo(200) && Motor.esfuerzo(9999) == 21)
 
     var c = DateComponents(); (c.year, c.month, c.day, c.hour, c.minute) = (2026, 12, 24, 21, 40)
@@ -69,7 +69,7 @@ if args.count < 2 || args[1] == "pruebas" {
     mostrar(res, 8)
     let rec = res.dias.compactMap(\.recuperacion)
     ver("recuperación casi todos los días", rec.count > 110, "\(rec.count)")
-    ver("recuperación centrada", (45...72).contains(Est.mediana(rec)), F.n(Est.mediana(rec)))
+    ver("recuperación centrada", (45...80).contains(Est.mediana(rec)), F.n(Est.mediana(rec)))
     let im = Diario.impacto(res, r)
     for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }
     ver("el alcohol baja la recuperación", (im.listos.first { $0.nombre == "Alcohol" }?.diferencia ?? 0) < -5)

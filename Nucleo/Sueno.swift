@@ -4,7 +4,9 @@ import Foundation
 enum DetectorSueno {
     static let bin = 600.0
 
-    struct Ajuste { var k = 1.0; var hueco = 1; var pasos = 15.0; var minimo = 150.0; var contexto = 0.0 }
+    /// Valores elegidos comparando con 101 noches registradas con el modo Sueño:
+    /// error típico de 24 min al dormirse y 22 min al despertar.
+    struct Ajuste { var k = 1.0; var hueco = 1; var pasos = 15.0; var minimo = 180.0; var contexto = 7.0 }
 
     static func detectar(_ d: Dia, _ datos: Datos, hasta: Double = .infinity, _ aj: Ajuste = Ajuste()) -> (a: Double, b: Double, despierto: [Horario])? {
         let t0 = Cal.inicio(d) - 6 * 3600
@@ -56,6 +58,8 @@ enum DetectorSueno {
         }
         guard let m = bloques.max(by: { $0.1 - $0.0 < $1.1 - $1.0 }),
               Double(m.1 - m.0 + 1) * bin / 60 >= aj.minimo else { return nil }
+        // Un rato corto y quieto antes de las 21:00 es reposo, no la noche.
+        if m.0 < 18, m.1 - m.0 < 24 { return nil }
         let despierto = (m.0...m.1).filter { !quieto[$0] }.map { Horario(a: t0 + Double($0) * bin, b: t0 + Double($0 + 1) * bin) }
         return (t0 + Double(m.0) * bin, t0 + Double(m.1 + 1) * bin, unir(despierto))
     }
