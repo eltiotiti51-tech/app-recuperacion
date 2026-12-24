@@ -1,0 +1,61 @@
+name: SideStore con Salud
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['sidestore/**', '.github/workflows/sidestore.yml']
+
+permissions:
+  contents: read
+
+env:
+  # SideStore 0.7.0-alpha. La 0.6.4 quedó marcada "DO NOT USE" (falla el inicio de sesión).
+  SIDESTORE_SHA: 6032424a0e56c1c319762e786099bdd9186a238b
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: SideStore/SideStore
+          ref: ${{ env.SIDESTORE_SHA }}
+          submodules: recursive
+          path: ss
+          persist-credentials: false
+      - name: Aplicar el permiso de Salud
+        run: |
+          python3 sidestore/aplicar_parche.py ss
+          git -C ss/Dependencies/SideSign --no-pager diff
+      - name: Elegir Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_26.4*.app 2>/dev/null | head -1)
+          [ -z "$X" ] || sudo xcode-select -s "$X"
+          xcodebuild -version
+      - run: brew install ldid
+      - name: Compilar
+        working-directory: ss
+        run: |
+          set -o pipefail
+          make -B build 2>&1 | tee ../build.log | grep -E "error:|^\*\*" || { tail -80 ../build.log; exit 1; }
+          # Otro nombre bajo el ícono, para saber cuál está instalada.
+          INFO=SideStore.xcarchive/Products/Applications/SideStore.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleDisplayName" "$INFO" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string SideStore Salud" "$INFO"
+          make fakesign
+          make ipa
+      - name: Revisar el IPA
+        run: |
+          mkdir rev && unzip -q ss/SideStore.ipa -d rev
+          ID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" rev/Payload/SideStore.app/Info.plist)
+          echo "$ID"
+          test "$ID" = com.SideStore.SideStore
+          mv ss/SideStore.ipa SideStore-Salud.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-Salud
+          path: SideStore-Salud.ipa
+          retention-days: 30

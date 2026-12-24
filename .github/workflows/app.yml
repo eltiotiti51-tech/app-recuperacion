@@ -1,0 +1,39 @@
+name: App
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['App/**', 'project.yml', '.github/workflows/app.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Compilar sin firma
+        run: |
+          set -o pipefail
+          xcodebuild archive -project Recuperacion.xcodeproj -scheme Recuperacion \
+            -configuration Release -destination 'generic/platform=iOS' -archivePath build/app.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            2>&1 | tee build.log | grep -E "error:|^\*\*" || { tail -80 build.log; exit 1; }
+      - name: Declarar el permiso de Salud y empaquetar
+        run: |
+          mkdir Payload
+          cp -R build/app.xcarchive/Products/Applications/Recuperacion.app Payload/
+          # Firma local: solo deja anotado el permiso para que SideStore lo pida.
+          codesign --force --sign - --entitlements App/Recuperacion.entitlements --generate-entitlement-der Payload/Recuperacion.app
+          codesign -d --entitlements - --xml Payload/Recuperacion.app | grep -q com.apple.developer.healthkit
+          zip -qry Prueba-Salud.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Prueba-Salud
+          path: Prueba-Salud.ipa
+          retention-days: 30
