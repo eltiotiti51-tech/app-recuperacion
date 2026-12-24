@@ -14,9 +14,20 @@ extension Color {
 
 /// Se cierra como una batería. La marca blanca es tu promedio.
 struct Circulo: View {
-    var v: Double?, promedio: Double?, c: Color, lado: CGFloat
+    let v: Double?
+    let promedio: Double?
+    let c: Color
+    let lado: CGFloat
     @Environment(\.accessibilityReduceMotion) private var quieto
-    @State private var lleno = 0.0
+    @State private var lleno: Double
+
+    init(v: Double?, promedio: Double?, c: Color, lado: CGFloat) {
+        self.v = v
+        self.promedio = promedio
+        self.c = c
+        self.lado = lado
+        _lleno = State(initialValue: 0)
+    }
 
     var body: some View {
         let g = lado * 0.105
