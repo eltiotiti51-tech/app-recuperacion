@@ -140,7 +140,8 @@ struct ResumenView: View {
 }
 
 struct Enlace: View {
-    var icono: String, c: Color, t: String, d: String, v: String?
+    var icono: String, c: Color, t: String, d: String
+    var v: String? = nil
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icono).font(.system(size: 15, weight: .semibold)).foregroundColor(.sobre)
