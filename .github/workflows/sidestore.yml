@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 env:
-  # SideStore 0.7.0-alpha. La 0.6.4 quedó marcada "DO NOT USE" (falla el inicio de sesión).
-  SIDESTORE_SHA: 6032424a0e56c1c319762e786099bdd9186a238b
+  # Rama de desarrollo del 16-10-2026: trae el arreglo del código de verificación.
+  SIDESTORE_SHA: d97ec133719d79916675bdaf722b82a8d091d545
 
 jobs:
   build:
@@ -30,6 +30,7 @@ jobs:
         run: |
           python3 sidestore/aplicar_parche.py ss
           git -C ss/Dependencies/SideSign --no-pager diff
+          git -C ss --no-pager diff -- AltStore
       - name: Elegir Xcode
         run: |
           X=$(ls -d /Applications/Xcode_26.4*.app 2>/dev/null | head -1)
@@ -41,10 +42,6 @@ jobs:
         run: |
           set -o pipefail
           make -B build 2>&1 | tee ../build.log | grep -E "error:|^\*\*" || { tail -80 ../build.log; exit 1; }
-          # Otro nombre bajo el ícono, para saber cuál está instalada.
-          INFO=SideStore.xcarchive/Products/Applications/SideStore.app/Info.plist
-          /usr/libexec/PlistBuddy -c "Delete :CFBundleDisplayName" "$INFO" 2>/dev/null || true
-          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string SideStore Salud" "$INFO"
           make fakesign
           make ipa
       - name: Revisar el IPA
@@ -53,9 +50,9 @@ jobs:
           ID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" rev/Payload/SideStore.app/Info.plist)
           echo "$ID"
           test "$ID" = com.SideStore.SideStore
-          mv ss/SideStore.ipa SideStore-Salud.ipa
+          mv ss/SideStore.ipa SideStore-corregido.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: SideStore-Salud
-          path: SideStore-Salud.ipa
+          name: SideStore-corregido
+          path: SideStore-corregido.ipa
           retention-days: 30
