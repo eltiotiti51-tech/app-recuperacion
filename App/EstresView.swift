@@ -54,7 +54,8 @@ struct EstresDia: View {
     var p: [PuntoEstres]
     var body: some View {
         // Desde que despierta: la noche se ve en Sueño.
-        let q = Array(p.drop { $0.tipo == .durmiendo || $0.tipo == .sinReloj })
+        let fin = p.prefix(64).lastIndex { $0.tipo == .durmiendo }.map { $0 + 1 } ?? 0
+        let q = Array(p.dropFirst(fin).drop { $0.tipo == .sinReloj })
         Canvas { g, s in
             let base = s.height - 24, ancho = s.width - 20, n = max(16, q.count), w = ancho / CGFloat(n)
             func y(_ e: Double) -> CGFloat { base - CGFloat(e / 3) * (base - 8) }

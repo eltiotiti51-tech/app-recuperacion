@@ -243,8 +243,8 @@ struct Motor {
             // Sin noche ni lectura de la mañana no hay con qué decir cómo amaneció.
             let peso = partes.reduce(0) { $0 + $1.peso }
             if r.noche != nil || r.hrvMatinal, r.hrv?.z != nil || r.reposo?.z != nil {
-                let z = partes.reduce(0) { $0 + $1.peso * $1.z.entre(-3, 3) } / peso
-                let rec = (100 * Est.normal(z / 0.65 * 0.85 + 0.25)).entre(1, 99)
+                let z = partes.reduce(0) { $0 + $1.peso * $1.z.entre(-2.5, 2.5) } / peso
+                let rec = (100 * Est.normal((z * 1.3).entre(-1.8, 1.8) + 0.25)).entre(1, 99)
                 r.recuperacion = rec
                 let c = 4 + 0.11 * rec
                 r.meta = Rango(bajo: (c - 1.5).rounded(), alto: (c + 1.5).rounded())
@@ -337,7 +337,7 @@ struct Motor {
             guard n >= 3 else { continue }
             dias[d]!.estresBase = true
             let m = Est.mediana(q)
-            let s = max(4, 1.4826 * Est.mediana(q.map { abs($0 - m) }))
+            let s = max(5, 1.4826 * Est.mediana(q.map { abs($0 - m) }))
             let bh = base(diaria, antesDe: d, piso: 0.15)
             for i in dias[d]!.estres.indices {
                 guard let v = pulso[d]![i] else { continue }
@@ -345,7 +345,7 @@ struct Motor {
                 var z = (v - m) / s
                 let h = datos.hrv.corte(t - 1800, t + 2700) { $0.t }.compactMap { $0.rmssd ?? $0.sdnn }
                 if let bh, !h.isEmpty { z -= 0.35 * ((log(Est.media(h)) - bh.media) / bh.desv).entre(-2, 2) }
-                dias[d]!.estres[i].valor = 3 * Est.normal(0.8 * z - 0.45)
+                dias[d]!.estres[i].valor = 3 * Est.normal(0.75 * z - 0.45)
             }
         }
     }

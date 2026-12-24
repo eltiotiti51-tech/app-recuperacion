@@ -201,7 +201,8 @@ struct EstresMini: View {
     var body: some View {
         // Una columna por hora, con el mínimo y el máximo.
         let horas = Dictionary(grouping: p) { Cal.c.component(.hour, from: Date(timeIntervalSince1970: $0.t)) }
-        let desde = min(14, horas.filter { $0.value.contains { $0.tipo != .durmiendo && $0.tipo != .sinReloj } }.keys.min() ?? 9)
+        let desde = min(14, p.prefix(64).last { $0.tipo == .durmiendo }.map { Cal.c.component(.hour, from: Date(timeIntervalSince1970: $0.t)) }
+            ?? horas.filter { $0.value.contains { $0.tipo != .sinReloj } }.keys.min() ?? 9)
         Canvas { g, s in
             let n = 24 - desde, w = s.width / CGFloat(n), base = s.height - 16
             for h in desde..<24 {
@@ -209,7 +210,7 @@ struct EstresMini: View {
                 func y(_ e: Double) -> CGFloat { base - CGFloat(e / 3) * base }
                 if let a = v.min(), let b = v.max() {
                     let alto = max(9, y(a) - y(b))
-                    g.fill(Path(roundedRect: CGRect(x: x + w * 0.2, y: min(base - alto, (y(a) + y(b)) / 2 - alto / 2), width: w * 0.6, height: alto), cornerRadius: w * 0.3), with: .color(.ten))
+                    g.fill(Path(roundedRect: CGRect(x: x + w * 0.2, y: max(0, min(base - alto, (y(a) + y(b)) / 2 - alto / 2)), width: w * 0.6, height: alto), cornerRadius: w * 0.3), with: .color(.ten))
                 } else if q.contains(where: { $0.tipo == .movimiento }) {
                     g.fill(Path(roundedRect: CGRect(x: x + w * 0.2, y: base * 0.35, width: w * 0.6, height: base * 0.45), cornerRadius: w * 0.3), with: .color(.esf.opacity(0.42)))
                 } else {

@@ -162,6 +162,12 @@ struct Portada: View {
     }
 }
 
+/// Solo para fotografiar la parte de abajo de cada pantalla en las pruebas.
+let corrido: CGFloat = {
+    let a = ProcessInfo.processInfo.arguments
+    return a.firstIndex(of: "-corrido").flatMap { $0 + 1 < a.count ? Double(a[$0 + 1]) : nil }.map { CGFloat($0) } ?? 0
+}()
+
 /// Cuando todavía no hay con qué calcular.
 struct Vacio: View {
     var icono: String, t: String, d: String, c: Color
@@ -192,7 +198,7 @@ struct Pantalla<C: View>: View {
                 Text(sub).font(.subheadline).foregroundColor(.sub)
                 contenido
             }
-            .padding(.horizontal, 16).padding(.bottom, 32)
+            .padding(.horizontal, 16).padding(.bottom, 32).padding(.top, -corrido)
         }
         .background(Color.fondo.ignoresSafeArea())
         .navigationTitle(t)

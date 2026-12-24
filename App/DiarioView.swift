@@ -4,6 +4,7 @@ struct DiarioView: View {
     @EnvironmentObject var e: Estado
     @State private var seccion = ProcessInfo.processInfo.arguments.contains("diario-impacto") ? 1 : ProcessInfo.processInfo.arguments.contains("diario-metas") ? 2 : 0
     @State private var atras = 0
+    @State private var editando: String?
 
     private var dia: Dia { Cal.sumar(e.hoy, -atras) }
     private var h: Habitos { e.registro.habitos[dia] ?? Habitos() }
@@ -136,16 +137,26 @@ struct DiarioView: View {
 
     private func meta(_ a: Avance) -> some View {
         let c: Color = ["dormir": .sue, "pantalla": .ten, "entrenar": .esf][a.id] ?? .rec
-        return Menu {
-            ForEach(1..<8) { n in Button { cambiar(a.id, n) } label: { if n == a.meta { Label("\(n) \(a.unidad)", systemImage: "checkmark") } else { Text("\(n) \(a.unidad)") } } }
-        } label: {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(alignment: .firstTextBaseline) { Text(a.nombre).font(.callout.weight(.semibold)); Spacer(); Numero("\(a.hecho) de \(a.meta)", a.unidad, 18) }
-                HStack(spacing: 5) { ForEach(0..<a.meta, id: \.self) { j in Capsule().fill(j < a.hecho ? c : .pista).frame(height: 9) } }
+        let abierta = editando == a.id
+        return VStack(alignment: .leading, spacing: 9) {
+            Button { withAnimation { editando = abierta ? nil : a.id } } label: {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(a.nombre).font(.callout.weight(.semibold))
+                        Spacer(minLength: 8)
+                        Text("\(a.hecho) de \(a.meta)").font(.system(.body, design: .rounded).weight(.semibold))
+                        Text(a.unidad).font(.subheadline).foregroundColor(.sub)
+                    }
+                    HStack(spacing: 5) { ForEach(0..<a.meta, id: \.self) { j in Capsule().fill(j < a.hecho ? c : .pista).frame(height: 9) } }
+                }
+                .contentShape(Rectangle())
             }
-            .padding(.vertical, 14).contentShape(Rectangle())
+            .buttonStyle(.plain)
+            if abierta {
+                Stepper("Meta: \(a.meta) \(a.unidad) por semana", value: Binding(get: { a.meta }, set: { cambiar(a.id, $0) }), in: 1...7).font(.subheadline)
+            }
         }
-        .buttonStyle(.plain)
+        .padding(.vertical, 14)
     }
 
     private func cambiar(_ id: String, _ n: Int) {
