@@ -154,6 +154,12 @@ struct Motor {
             } else {
                 let q = hrv.corte(ini + 3600, ini + 10 * 3600) { $0.t }
                 if !q.isEmpty { nocturna.append((d, Est.media(q.map { log($0.v) }))) }
+                // Durmió sin el reloj, pero se lo puso al despertar para respirar.
+                if let m = hrv.corte(ini + 5 * 3600, ini + 13 * 3600, { $0.t }).first,
+                   datos.pulso.corte(ini + 4 * 3600, m.t - 5400, { $0.t }).count < 5 {
+                    matinal.append((d, log(m.v)))
+                    hora[d] = m.t
+                }
             }
         }
         let mDia = Dictionary(uniqueKeysWithValues: matinal.map { ($0.d, $0.v) })
