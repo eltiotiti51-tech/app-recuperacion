@@ -86,8 +86,9 @@ struct EstresDia: View {
                 }
                 i = j + 1
             }
-            for k in q.indices where k % max(1, q.count / 4 / 4 * 4 + (q.count < 16 ? 4 : 0)) == 0 && k < q.count - 3 {
-                g.draw(Text(F.hora(q[k].t)).font(.caption).foregroundColor(.sub), at: CGPoint(x: max(17, CGFloat(k) * w), y: s.height - 8))
+            let cada = q.count > 56 ? 16 : q.count > 28 ? 12 : 4
+            for k in stride(from: 0, to: max(0, q.count - 3), by: cada) {
+                g.draw(Text(F.hora(q[k].t)).font(.caption).foregroundColor(.sub), at: CGPoint(x: CGFloat(k) * w, y: s.height - 8), anchor: .leading)
             }
         }
         .accessibilityLabel("Estrés del día, de 0 a 3, cada 15 minutos")

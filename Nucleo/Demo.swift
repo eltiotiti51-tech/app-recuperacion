@@ -56,8 +56,9 @@ enum Demo {
                     Serie(ejercicio: "\(titulo), ejercicio \(i / 3 + 1)", nota: "", tipo: "normal", peso: (base + Double(i)).rounded(), reps: 7)
                 }))
             }
-            if k > 0 { r.habitos[dia] = Habitos(alcohol: alcohol, salida: salida, cafeina: az.u() < 0.4 ? 2 : 1, pantalla: az.u() < 0.35 ? 45 : 15, creatina: az.u() < 0.8, suplementos: az.u() < 0.5) }
-            else { r.habitos[dia] = Habitos(alcohol: false, salida: false, creatina: true, suplementos: false) }
+            // La salida de anoche se anota en el día anterior.
+            r.habitos[Cal.sumar(dia, -1)] = Habitos(alcohol: alcohol, salida: salida, cafeina: az.u() < 0.4 ? 2 : 1, pantalla: az.u() < 0.35 ? 45 : 15, creatina: az.u() < 0.8, suplementos: az.u() < 0.5)
+            if k == 0 { r.habitos[dia] = Habitos(alcohol: false, salida: false, creatina: true, suplementos: false) }
         }
         d.ordenar()
         return (d, r, ses)

@@ -96,7 +96,7 @@ struct Grafico14: View {
                 } else {
                     g.fill(Path(ellipseIn: CGRect(x: cx - 2, y: base - 5, width: 4, height: 4)), with: .color(.pista))
                 }
-                if i % 6 == 0 || i == d.count - 1 {
+                if i == d.count - 1 || (i % 6 == 0 && i < d.count - 3) {
                     g.draw(Text(i == d.count - 1 ? "Hoy" : F.corto(x.dia)).font(.caption).foregroundColor(.sub), at: CGPoint(x: max(18, cx), y: s.height - 8))
                 }
             }
