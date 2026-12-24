@@ -17,6 +17,14 @@ enum Textos {
         return t + (r >= 67 ? "Es un buen día para entrenar." : r >= 34 ? "Entrena normal, sin buscar un máximo." : "Conviene un día suave.")
     }
 
+    /// Saludo del círculo, comparado con ayer.
+    static func saludo(_ v: Double, ayer: Double?) -> String {
+        let s = v >= 85 ? "¡Felicidades! Amaneciste con la batería casi llena" : v >= 67 ? "¡Bien! Amaneciste recuperado" : v >= 34 ? "Amaneciste a media batería" : "Hoy toca recargar"
+        guard let a = ayer else { return s + "." }
+        let x = v.rounded() - a.rounded()
+        return s + (abs(x) < 1 ? ", igual que ayer." : ", \(F.n(abs(x))) \(abs(x) == 1 ? "punto" : "puntos") \(x > 0 ? "más" : "menos") que ayer.")
+    }
+
     static func esfuerzo(_ d: ResumenDia) -> String {
         guard let e = d.esfuerzo else { return "Aún no hay pulso suficiente hoy." }
         guard let m = d.meta, let r = d.recuperacion else { return "La meta aparece cuando hay recuperación del día." }

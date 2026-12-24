@@ -84,14 +84,14 @@ jobs:
             echo "en blanco tras 60 s: $1$MODO" | tee -a out/errores.txt
           }
           MODO=""; xcrun simctl ui "$ID" appearance dark
-          foto bienvenida "-nada" 25
-          for v in resumen recuperacion sueno esfuerzo estres edad ajustes diario diario-impacto diario-metas coach; do foto $v; done
+          for v in resumen recuperacion ajustes; do foto $v; done
+          MODO="-curva"
+          for v in resumen estres; do foto $v "-demo -ver $v -estiloEstres curva"; done
+          MODO="-barras"
+          for v in resumen recuperacion; do foto $v "-demo -ver $v -estiloRecuperacion barras"; done
           MODO="-claro"; xcrun simctl ui "$ID" appearance light
-          for v in resumen esfuerzo estres; do foto $v; done
-          MODO="-abajo"; xcrun simctl ui "$ID" appearance dark
-          for v in resumen recuperacion sueno esfuerzo estres edad; do foto $v "-demo -ver $v -corrido 620"; done
-          MODO="-fondo"
-          for v in sueno esfuerzo; do foto $v "-demo -ver $v -corrido 1250"; done
+          for v in resumen recuperacion; do foto $v "-demo -ver $v -estiloEstres curva"; done
+          foto estres "-demo -ver estres -estiloEstres curva"
           ls -la out
       - name: Dejar las capturas en la rama salida-pantallas
         if: always()

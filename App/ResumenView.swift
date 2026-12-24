@@ -3,6 +3,8 @@ import SwiftUI
 struct ResumenView: View {
     @EnvironmentObject var e: Estado
     var irA: (Int) -> Void
+    @AppStorage("estiloRecuperacion") private var estilo = EstiloRecuperacion.circulo
+    @AppStorage("estiloEstres") private var estiloEstres = EstiloEstres.barras
 
     var body: some View {
         Pantalla(t: "Resumen", sub: F.largo(e.hoy)) {
@@ -35,7 +37,7 @@ struct ResumenView: View {
         NavigationLink(value: Ruta.recuperacion) {
             VStack(alignment: .leading, spacing: 12) {
                 Cabecera(icono: "heart.fill", t: "Recuperación", c: .rec, extra: d.horaHRV.map(F.hora) ?? "")
-                HStack(alignment: .bottom) {
+                if estilo == .circulo { circulo(r, d) } else { HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 3) {
                         if let v = d.recuperacion {
                             Numero(F.n(v), "%", 62)
@@ -49,16 +51,16 @@ struct ResumenView: View {
                     Spacer(minLength: 8)
                     Semana(dias: Array(r.dias.suffix(7)), alto: 80) { x in x.recuperacion.map { ($0 / 100, .recuperacion($0)) } }
                         .frame(width: 154)
-                }
+                } }
                 if let v = d.recuperacion {
-                    Regla(pos: v, c: .recuperacion(v), bajo: r.rangoRecuperacion?.bajo, alto: r.rangoRecuperacion?.alto)
+                    if estilo == .barras { Regla(pos: v, c: .recuperacion(v), bajo: r.rangoRecuperacion?.bajo, alto: r.rangoRecuperacion?.alto)
                     HStack {
                         if let g = r.rangoRecuperacion { Text("Habitual: \(F.n(g.bajo)) a \(F.n(g.alto))") }
                         Spacer()
                         if let m = d.meta { Text("Meta de esfuerzo: \(F.n(m.bajo)) a \(F.n(m.alto))") }
                     }
-                    .nota()
-                    Text(Textos.recuperacion(d)).font(.callout).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                    .nota() }
+                    Text(estilo == .circulo ? Textos.saludo(v, ayer: r.ayer) : Textos.recuperacion(d)).font(.callout).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                     if d.calibrando { Calibrando(dias: d.diasBase) }
                 } else {
                     Text("Duerme con el reloj puesto y, al despertar, abre Respirar en el Watch durante 1 minuto.").font(.callout).foregroundColor(.sub)
@@ -68,6 +70,22 @@ struct ResumenView: View {
             .tarjeta()
         }
         .buttonStyle(.plain)
+    }
+
+    private func circulo(_ r: Resultado, _ d: ResumenDia) -> some View {
+        HStack(spacing: 20) {
+            Circulo(v: d.recuperacion, promedio: d.recuperacion == nil ? nil : r.promedio, c: d.recuperacion.map { Color.recuperacion($0) } ?? Color.sub, lado: 138)
+            VStack(alignment: .leading, spacing: 9) {
+                Text(d.recuperacion.map { Textos.nivel(recuperacion: $0) } ?? "Falta la noche").font(.title3.weight(.semibold))
+                    .foregroundColor(d.recuperacion.map { Color.recuperacion($0) } ?? Color.sub)
+                Dato(n: "Ayer", v: r.ayer.map { F.n($0) } ?? "--", u: "%", junto: true)
+                Raya()
+                Dato(n: "Promedio", v: r.promedio.map { F.n($0) } ?? "--", u: "%", junto: true)
+                Raya()
+                Dato(n: "Meta", v: d.meta.map { "\(F.n($0.bajo)) a \(F.n($0.alto))" } ?? "--", u: "", junto: true)
+            }
+        }
+        .padding(.vertical, 2)
     }
 
     private func sueno(_ d: ResumenDia) -> some View {
@@ -116,7 +134,7 @@ struct ResumenView: View {
                 HStack(alignment: .bottom, spacing: 12) {
                     if let u = d.ultimoEstres?.valor { Numero(F.n(u, 1), Textos.nivel(estres: u).lowercased(), 32) } else { Numero("--", "", 32, .sub) }
                     Spacer()
-                    EstresMini(p: d.estres).frame(width: 196, height: 66)
+                    Group { if estiloEstres == .curva { EstresCurva(p: d.estres, chico: true) } else { EstresMini(p: d.estres) } }.frame(width: 196, height: 66)
                 }
                 if !d.estresBase { Text("Calibrando: necesita unos días con el reloj puesto.").nota() }
             }
