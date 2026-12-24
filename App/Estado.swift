@@ -119,7 +119,7 @@ final class Estado: ObservableObject {
     // MARK: Respaldo
 
     func respaldo() -> URL? {
-        let u = FileManager.default.temporaryDirectory.appendingPathComponent("Respaldo Recupera.json")
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("Respaldo Zenit.json")
         guard let d = try? JSONEncoder().encode(registro), (try? d.write(to: u, options: .atomic)) != nil else { return nil }
         return u
     }

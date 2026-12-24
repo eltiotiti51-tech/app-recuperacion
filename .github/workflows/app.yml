@@ -38,13 +38,13 @@ jobs:
           # Firma local: solo deja anotado el permiso para que el instalador lo pida.
           codesign --force --sign - --entitlements App/Recuperacion.entitlements --generate-entitlement-der Payload/Recuperacion.app
           codesign -d --entitlements - --xml Payload/Recuperacion.app | grep -q com.apple.developer.healthkit
-          zip -qry Recupera.ipa Payload
+          zip -qry Zenit.ipa Payload
           P=Payload/Recuperacion.app/Info.plist
-          echo "::notice title=IPA::$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $P) $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' $P) iOS $(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' $P) $(du -k Recupera.ipa | cut -f1)KB"
+          echo "::notice title=IPA::$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $P) $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' $P) iOS $(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' $P) $(du -k Zenit.ipa | cut -f1)KB"
       - uses: actions/upload-artifact@v4
         with:
-          name: Recupera
-          path: Recupera.ipa
+          name: Zenit
+          path: Zenit.ipa
           retention-days: 60
 
   pantallas:
