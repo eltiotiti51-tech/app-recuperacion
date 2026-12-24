@@ -45,7 +45,7 @@ struct CoachView: View {
             ScrollViewReader { p in
                 ScrollView {
                     VStack(spacing: 10) {
-                        Text("Gemini responde con tus datos de Salud").font(.subheadline).foregroundColor(.sub).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
+                        Text("Gemini responde con tus datos de Salud").font(.subheadline).foregroundColor(.sub).frame(maxWidth: .infinity, alignment: .leading)
                         ForEach(lista) { globo($0).id($0.id) }
                         if pensando { ProgressView().frame(maxWidth: .infinity, alignment: .leading).padding(12) }
                         if let falla { Text(falla).font(.subheadline).foregroundColor(.mal).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }

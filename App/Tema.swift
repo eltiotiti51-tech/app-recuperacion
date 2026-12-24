@@ -189,7 +189,7 @@ struct Pantalla<C: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(sub).font(.subheadline).foregroundColor(.sub).padding(.horizontal, 4)
+                Text(sub).font(.subheadline).foregroundColor(.sub)
                 contenido
             }
             .padding(.horizontal, 16).padding(.bottom, 32)

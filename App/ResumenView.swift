@@ -45,7 +45,8 @@ struct ResumenView: View {
                             Text("Falta la noche").font(.headline).foregroundColor(.sub)
                         }
                     }
-                    Spacer()
+                    .layoutPriority(1)
+                    Spacer(minLength: 8)
                     Semana(dias: Array(r.dias.suffix(7)), alto: 80) { x in x.recuperacion.map { ($0 / 100, .recuperacion($0)) } }
                         .frame(width: 154)
                 }

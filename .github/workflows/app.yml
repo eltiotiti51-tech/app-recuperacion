@@ -63,7 +63,7 @@ jobs:
           set -o pipefail
           xcodebuild build -project Recuperacion.xcodeproj -scheme Recuperacion \
             -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath dd CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS=App/Recuperacion.entitlements \
+            -derivedDataPath dd SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS=App/Recuperacion.entitlements \
             2>&1 | tee build.log | grep -E "error:|^\*\*" || { grep -E "error:" build.log | sort -u > out/errores.txt; tail -40 build.log; exit 1; }
       - name: Capturar cada pantalla con datos inventados
         run: |
@@ -74,7 +74,7 @@ jobs:
           foto() {
             xcrun simctl terminate "$ID" cl.casanueva.recuperacion 2>/dev/null || true
             PID=$(xcrun simctl launch "$ID" cl.casanueva.recuperacion ${2:--demo -ver $1} | awk '{print $2}')
-            sleep ${3:-9}
+            sleep ${3:-12}
             kill -0 "$PID" || { echo "se cerró: $1" | tee -a out/errores.txt; return; }
             xcrun simctl io "$ID" screenshot --type=jpeg "out/$1$MODO.jpg" >/dev/null 2>&1
           }

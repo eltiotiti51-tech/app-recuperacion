@@ -23,7 +23,7 @@ enum Demo {
             let forma = az.n(0, 1) - (alcohol ? 1.3 : 0) - (salida ? 0.6 : 0)
             let a = t0 + (salida ? 4.3 : 1.9) * 3600 + az.n(0, 1500), b = t0 + (salida ? 11.6 : 9.6) * 3600 + az.n(0, 1500)
             let reposo = 55 - 2 * forma + az.n(0, 0.8)
-            let entrena = k % 7 != 0 && k % 7 != 3 && az.u() < 0.75
+            let entrena = k % 7 != 1 && k % 7 != 4 && az.u() < 0.8
             let ge = t0 + 17.5 * 3600 + az.n(0, 600), gf = ge + 68 * 60
             var t = t0
             while t < fin && t < ahora {
