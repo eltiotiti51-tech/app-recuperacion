@@ -1,0 +1,140 @@
+import Foundation
+
+// motor pruebas            comprobaciones rápidas
+// motor <carpeta> <fecha>  calcula con archivos locales; la carpeta nunca va en el repositorio
+
+let args = CommandLine.arguments
+
+func leer(_ carpeta: String, _ f: String) -> [[Double]] {
+    guard let s = try? String(contentsOfFile: carpeta + "/" + f, encoding: .utf8) else { return [] }
+    return s.split(separator: "\n").map { $0.split(separator: ",", omittingEmptySubsequences: false).map { Double($0) ?? .nan } }
+}
+
+var fallas = 0
+func ver(_ nombre: String, _ ok: Bool, _ extra: String = "") {
+    print((ok ? "ok    " : "FALLA ") + nombre + (extra.isEmpty ? "" : "  " + extra))
+    if !ok { fallas += 1 }
+}
+
+func mostrar(_ r: Resultado, _ n: Int) {
+    for d in r.dias.suffix(n) {
+        let s = d.noche
+        var t = "\(d.dia) rec \(d.recuperacion.map { F.n($0) } ?? "--")\(d.calibrando ? "*" : " ") "
+        t += "hrv \(d.hrv.map { F.n($0.valor) + "/" + ($0.z.map { F.n($0, 1) } ?? "?") } ?? "--") rep \(d.reposo.map { F.n($0.valor) + "/" + ($0.z.map { F.n($0, 1) } ?? "?") } ?? "--") "
+        t += s.map { "sueño \(F.hora($0.a))-\(F.hora($0.b)) \(F.duracion($0.minutos)) p\(F.n($0.puntaje)) ef\(F.n($0.eficiencia * 100)) \($0.origen.rawValue)" } ?? "sin noche"
+        let e = d.estres.compactMap(\.valor)
+        t += " | esf \(d.esfuerzo.map { F.n($0, 1) } ?? "--") z \(d.zonas.map { F.n($0) }.joined(separator: "/")) pasos \(F.miles(d.pasos)) deuda \(d.deuda.map { F.duracion($0) } ?? "--")"
+        if !e.isEmpty { t += " estres \(F.n(Est.media(e), 1)) max \(F.n(e.max()!, 1))" }
+        for a in d.actividades { t += "\n      \(a.nombre) \(F.duracion((a.b - a.a) / 60)) esf \(F.n(a.esfuerzo, 1))\(a.estimado ? "~" : "") pulso \(a.pulso.map { F.n($0) } ?? "--") \(a.tonelaje.map { F.miles($0) + " kg" } ?? "")" }
+        print(t)
+    }
+    print("máximo", F.n(r.pulsoMaximo), "rango", r.rangoRecuperacion.map { "\(F.n($0.bajo))-\(F.n($0.alto))" } ?? "--", "necesidad", F.duracion(r.necesidadHoy), "dormir", r.dormirCerca.map(F.horaNoche) ?? "--")
+    if let e = r.edad {
+        print("edad", F.n(e.real, 1), "estimada", F.n(e.estimada, 1), "ritmo", e.ritmo.map { F.n($0, 2) } ?? "--", "faltan", e.faltan)
+        for f in e.factores { print("   ", f.nombre, F.signo(f.anos, 1), f.detalle) }
+    }
+}
+
+if args.count < 2 || args[1] == "pruebas" {
+    ver("semana parte el lunes", Cal.lunes(20261224) == 20261221)
+    ver("sumar cruza el año", Cal.sumar(20261231, 1) == 20270101)
+    ver("miles", F.miles(451000) == "451.000" && F.miles(8460) == "8.460" && F.miles(12) == "12")
+    ver("signos", F.n(-0.04, 1) == "0,0" && F.n(-1.25, 1).hasPrefix("−1,") && F.signo(3.2) == "+3")
+    ver("hora de noche", F.horaNoche(480) == "02:00" && F.horaNoche(-30) == "17:30")
+    ver("fechas de Hevy", Hevy.fecha("28 nov 2026, 12:53") == Hevy.fecha("2026-11-28 12:53:00") && Hevy.fecha("28 nov 2026, 12:53") != nil)
+    let csv = "\"title\",\"start_time\",\"end_time\",\"description\",\"exercise_title\",\"superset_id\",\"exercise_notes\",\"set_index\",\"set_type\",\"weight_kg\",\"reps\"\r\n"
+        + "\"A, \"\"b\"\"\",\"1 dic 2026, 10:00\",\"1 dic 2026, 11:00\",\"linea\nnueva\",\"Remo\",,\"\",0,\"warmup\",40,10\r\n"
+        + "\"A, \"\"b\"\"\",\"1 dic 2026, 10:00\",\"1 dic 2026, 11:00\",\"\",\"Remo\",,\"\",1,\"normal\",60,10\r\n"
+        + "\"A, \"\"b\"\"\",\"1 dic 2026, 10:00\",\"1 dic 2026, 11:00\",\"\",\"Jalón (Cable)\",,\"POLEA  DOBLE\",0,\"normal\",30,10\r\n"
+        + "\"A, \"\"b\"\"\",\"1 dic 2026, 10:00\",\"1 dic 2026, 11:00\",\"\",\"Press (Mancuerna)\",,\"\",0,\"normal\",20,10\r\n"
+    do {
+        let s = try Hevy.leer(Data(csv.utf8))
+        ver("CSV con comillas y saltos", s.count == 1 && s[0].titulo == "A, \"b\"" && s[0].series.count == 4)
+        var r = Registro()
+        ver("tonelaje sin calentamiento y polea a la mitad", s[0].tonelaje(r) == 600 + 150 + 200, F.n(s[0].tonelaje(r)))
+        r.mancuernas[s[0].clave("Press (Mancuerna)")] = true
+        ver("una sola mancuerna cuenta doble", s[0].tonelaje(r) == 600 + 150 + 400)
+    } catch { ver("CSV", false, "\(error)") }
+    ver("archivo ajeno se rechaza", (try? Hevy.leer(Data("hola,chao\n1,2\n".utf8))) == nil)
+    let lat = stride(from: 0.0, to: 40, by: 1).map { $0 + (Int($0) % 2 == 0 ? 0 : 0.02) }
+    ver("RMSSD", abs((RMSSD.calcular(lat, cortes: lat.map { _ in false }) ?? 0) - 80) < 0.5, "\(RMSSD.calcular(lat, cortes: lat.map { _ in false }) ?? 0)")
+    ver("esfuerzo crece y no pasa de 21", Motor.esfuerzo(0) == 0 && Motor.esfuerzo(60) < Motor.esfuerzo(200) && Motor.esfuerzo(9999) == 21)
+
+    var c = DateComponents(); (c.year, c.month, c.day, c.hour, c.minute) = (2026, 12, 24, 21, 40)
+    let ahora = Cal.c.date(from: c)!.timeIntervalSince1970
+    let (d, r, s) = Demo.crear(ahora)
+    let t0 = Date()
+    let res = Motor(datos: d, registro: r, sesiones: s, ahora: ahora).calcular()
+    print("demo en", F.n(-t0.timeIntervalSinceNow, 2), "s")
+    mostrar(res, 8)
+    let rec = res.dias.compactMap(\.recuperacion)
+    ver("recuperación casi todos los días", rec.count > 110, "\(rec.count)")
+    ver("recuperación centrada", (45...72).contains(Est.mediana(rec)), F.n(Est.mediana(rec)))
+    let im = Diario.impacto(res, r)
+    for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }
+    ver("el alcohol baja la recuperación", (im.listos.first { $0.nombre == "Alcohol" }?.diferencia ?? 0) < -5)
+    ver("sin datos no se cae", Motor(datos: Datos(), registro: Registro(), sesiones: [], ahora: ahora).calcular().hoy?.recuperacion == nil)
+    let j = try JSONDecoder().decode(Resultado.self, from: JSONEncoder().encode(res))
+    ver("se puede guardar", j.dias.count == res.dias.count)
+    print(Textos.contexto(res, r, s).split(separator: "\n").suffix(2).joined(separator: "\n"))
+    print(fallas == 0 ? "TODO BIEN" : "\(fallas) FALLAS")
+    exit(fallas == 0 ? 0 : 1)
+}
+
+var d = Datos()
+let dir = args[1]
+d.pulso = leer(dir, "pulso").map { Muestra(t: $0[0], v: $0[1]) }
+d.hrv = leer(dir, "hrv").map { LecturaHRV(t: $0[0], sdnn: $0[1], rmssd: $0[2].isNaN ? nil : $0[2]) }
+d.reposo = leer(dir, "reposo").map { Muestra(t: $0[0], v: $0[1]) }
+d.respiracion = leer(dir, "respiracion").map { Muestra(t: $0[0], v: $0[1]) }
+d.vo2 = leer(dir, "vo2").map { Muestra(t: $0[0], v: $0[1]) }
+d.masaMagra = leer(dir, "magra").map { Muestra(t: $0[0], v: $0[1]) }
+d.altura = leer(dir, "altura").last?[0]
+d.pasos = leer(dir, "pasos").map { Tramo(a: $0[0], b: $0[1], v: $0[2]) }
+d.energia = leer(dir, "energia").map { Tramo(a: $0[0], b: $0[1], v: $0[2]) }
+d.sueno = leer(dir, "sueno").map { Tramo(a: $0[0], b: $0[1], v: 1) }
+d.entrenos = leer(dir, "entrenos").map { Entreno(a: $0[0], b: $0[1], nombre: "Entreno", fuerza: $0[2] == 1) }
+d.ordenar()
+
+if args.count > 2, args[2] == "sueno" {
+    // Compara el detector con las noches que registró el Watch.
+    var noches: [(Dia, Double, Double)] = []
+    let dias = Set(d.sueno.map { Cal.dia($0.b + 6 * 3600) }).sorted()
+    for x in dias { if let n = DetectorSueno.deSalud(x, d) { noches.append((x, n.a, n.b)) } }
+    print("noches", noches.count)
+    for ctx in [0.0, 3, 7] { for k in [0.8, 0.9, 1.0, 1.1] { for h in [1, 2, 3] {
+        var ea: [Double] = [], eb: [Double] = [], ed: [Double] = []
+        for (x, a, b) in noches {
+            guard let r = DetectorSueno.detectar(x, d, DetectorSueno.Ajuste(k: k, hueco: h, contexto: ctx)) else { continue }
+            ea.append((r.a - a) / 60); eb.append((r.b - b) / 60); ed.append(((r.b - r.a) - (b - a)) / 60)
+        }
+        func f(_ x: [Double]) -> String { "\(F.n(Est.mediana(x)))/\(F.n(Est.mediana(x.map(abs))))/\(x.filter { abs($0) <= 60 }.count)" }
+        // Lo mismo mirando solo hasta una hora después de despertar, como en la mañana.
+        var em: [Double] = []
+        for (x, a, b) in noches {
+            guard let r = DetectorSueno.detectar(x, d, hasta: b + 3600, DetectorSueno.Ajuste(k: k, hueco: h, contexto: ctx)) else { continue }
+            em.append(((r.b - r.a) - (b - a)) / 60)
+        }
+        print("ctx \(Int(ctx)) k \(k) hueco \(h): n \(ea.count) inicio \(f(ea)) fin \(f(eb)) dur \(f(ed)) | mañana n \(em.count) dur \(f(em))")
+    } } }
+    exit(0)
+}
+
+let partes = args.count > 2 ? args[2].split(separator: "-").compactMap { Int($0) } : [2026, 12, 24]
+let ahora = Cal.inicio(partes[0] * 10000 + partes[1] * 100 + partes[2]) + 21.5 * 3600
+for k in [\Datos.pulso, \.reposo, \.respiracion, \.vo2, \.masaMagra] { d[keyPath: k].removeAll { $0.t > ahora } }
+d.hrv.removeAll { $0.t > ahora }
+var ses: [Sesion] = []
+if args.count > 3 { ses = try Hevy.leer(Data(contentsOf: URL(fileURLWithPath: args[3]))) }
+var reg = Registro()
+if args.count > 4 { reg.nacimiento = ahora - Double(args[4])! * 365.2425 * 86400 }
+let t0 = Date()
+let r = Motor(datos: d, registro: reg, sesiones: ses.filter { $0.a < ahora }, ahora: ahora).calcular()
+print("calculado en", F.n(-t0.timeIntervalSinceNow, 2), "s")
+mostrar(r, args.count > 5 ? Int(args[5])! : 14)
+let rec = r.dias.compactMap(\.recuperacion)
+if !rec.isEmpty { print("recuperación n", rec.count, "p10", F.n(Est.percentil(rec, 0.1)), "p50", F.n(Est.mediana(rec)), "p90", F.n(Est.percentil(rec, 0.9))) }
+if !ses.isEmpty {
+    print("sesiones", ses.count, "total", F.miles(ses.reduce(0) { $0 + $1.tonelaje(reg) }), "raras", ses.flatMap(\.series).filter(\.rara).count)
+    for x in Hevy.dudas(ses, reg) { print("  duda", F.corto(Cal.dia(x.fecha)), x.ejercicio, F.n(x.peso, 1), "habitual", F.n(x.habitual, 1)) }
+}

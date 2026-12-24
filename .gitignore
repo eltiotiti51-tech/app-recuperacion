@@ -5,3 +5,4 @@ Payload/
 App/Info.plist
 *.csv
 exportar*
+.build/

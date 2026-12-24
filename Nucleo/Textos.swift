@@ -1,0 +1,83 @@
+import Foundation
+
+/// Frases cortas que explican cada número.
+enum Textos {
+    static func nivel(recuperacion r: Double) -> String { r >= 67 ? "Buena" : r >= 34 ? "Media" : "Baja" }
+    static func nivel(esfuerzo e: Double) -> String { e < 6 ? "Suave" : e < 10 ? "Ligero" : e < 14 ? "Moderado" : e < 18 ? "Alto" : "Máximo" }
+    static func nivel(estres e: Double) -> String { e < 1 ? "Bajo" : e < 2 ? "Medio" : "Alto" }
+
+    static func recuperacion(_ d: ResumenDia) -> String {
+        guard let r = d.recuperacion else { return "" }
+        var s: [String] = []
+        if let z = d.hrv?.z { s.append(z > 0.5 ? "Tu HRV está sobre lo habitual" : z < -0.5 ? "Tu HRV está bajo lo habitual" : "Tu HRV está en lo habitual") }
+        if let z = d.reposo?.z { s.append(z < -0.5 ? "tu pulso en reposo, más bajo que de costumbre" : z > 0.5 ? "tu pulso en reposo, más alto que de costumbre" : "tu pulso en reposo, normal") }
+        else if let n = d.noche { s.append(n.puntaje >= 75 ? "dormiste bien" : "dormiste menos de lo que necesitas") }
+        var t = s.joined(separator: " y ")
+        t = t.isEmpty ? "" : t.prefix(1).uppercased() + t.dropFirst() + ". "
+        return t + (r >= 67 ? "Es un buen día para entrenar." : r >= 34 ? "Entrena normal, sin buscar un máximo." : "Conviene un día suave.")
+    }
+
+    static func esfuerzo(_ d: ResumenDia) -> String {
+        guard let e = d.esfuerzo else { return "Aún no hay pulso suficiente hoy." }
+        guard let m = d.meta, let r = d.recuperacion else { return "La meta aparece cuando hay recuperación del día." }
+        let rango = "de \(F.n(m.bajo)) a \(F.n(m.alto))"
+        if e < m.bajo { return "Te faltan \(F.n(m.bajo - e, 1)) para tu meta de hoy, \(rango)." }
+        if e <= m.alto { return "Llegaste a tu meta de hoy, \(rango). Con tu recuperación en \(F.n(r)), no necesitas sumar más." }
+        return "Pasaste tu meta de hoy, \(rango). Dormir bien esta noche te va a servir."
+    }
+
+    static func estres(_ d: ResumenDia) -> String {
+        let q = d.estres.filter { $0.valor != nil }
+        guard d.estresBase else { return "Se está calibrando: faltan días con el reloj puesto." }
+        guard let m = q.max(by: { $0.valor! < $1.valor! }) else { return "Aún no hay lecturas estando quieto." }
+        return "Lo más alto fue a las \(F.hora(m.t)), estando quieto. El ejercicio cuenta como esfuerzo, no como estrés."
+    }
+
+    static func reparto(_ d: ResumenDia) -> [(nombre: String, minutos: Double)] {
+        func m(_ f: (PuntoEstres) -> Bool) -> Double { Double(d.estres.filter(f).count) * 15 }
+        return [("Bajo", m { ($0.valor ?? 9) < 1 }), ("Medio", m { (1..<2).contains($0.valor ?? 9) }), ("Alto", m { (2...3).contains($0.valor ?? 9) }),
+                ("Movimiento", m { $0.tipo == .movimiento }), ("Sin reloj", m { $0.tipo == .sinReloj })]
+    }
+
+    static func ayuda(_ e: EdadCorporal) -> (titulo: String, detalle: String)? {
+        let malos = e.factores.filter { $0.anos >= 0.1 }.sorted { $0.anos > $1.anos }.prefix(2)
+        guard let p = malos.first else { return nil }
+        let consejo = ["VO₂ máx.": "Sumar cardio cada semana", "Fuerza": "Entrenar fuerza más seguido", "Pulso en reposo": "Sumar cardio suave", "Masa magra": "Ganar músculo",
+                       "Zonas 1 a 3": "Moverte más a ritmo suave", "Zonas 4 y 5": "Un poco de cardio intenso", "Pasos": "Caminar más", "Horas de sueño": "Dormir más", "Regularidad": "Dormir a la misma hora"]
+        let nombres = Set(malos.map(\.nombre))
+        let t = nombres == ["Horas de sueño", "Regularidad"] ? "Dormir más y a la misma hora" : consejo[p.nombre] ?? p.nombre
+        let suma = t.contains(" y a la ") ? malos.reduce(0) { $0 + $1.anos } : p.anos
+        return (t, "Hoy te suma \(F.n(suma, 1)) años.")
+    }
+
+    /// Lo que recibe el coach. Solo se envía cuando la persona pregunta.
+    static func contexto(_ r: Resultado, _ reg: Registro, _ sesiones: [Sesion]) -> String {
+        var s: [String] = []
+        if let e = r.edad { s.append("Edad \(F.n(e.real, 0)). Edad corporal estimada \(F.n(e.estimada, 1)).") }
+        s.append("Pulso máximo estimado \(F.n(r.pulsoMaximo)). Necesidad de sueño para esta noche \(F.duracion(r.necesidadHoy)).")
+        if let d = r.dormirCerca { s.append("Hora sugerida para dormirse: \(F.horaNoche(d)).") }
+        for d in r.dias.suffix(14) {
+            var x: [String] = []
+            if let v = d.recuperacion { x.append("recuperación \(F.n(v)) %\(d.calibrando ? " (calibrando)" : "")") }
+            if let v = d.hrv { x.append("HRV \(F.n(v.valor)) ms" + (v.rango.map { " (habitual \(F.n($0.bajo)) a \(F.n($0.alto)))" } ?? "")) }
+            if let v = d.reposo { x.append("pulso en reposo \(F.n(v.valor))") }
+            if let n = d.noche { x.append("durmió \(F.duracion(n.minutos)) de \(F.hora(n.a)) a \(F.hora(n.b)), puntaje \(F.n(n.puntaje))") }
+            if let v = d.deuda, d.noche != nil { x.append("deuda de sueño \(F.duracion(v))") }
+            if let v = d.esfuerzo { x.append("esfuerzo \(F.n(v, 1)) de 21") }
+            x += d.actividades.map { "\($0.nombre) \(F.duracion(($0.b - $0.a) / 60))" + ($0.pulso.map { ", pulso \(F.n($0))" } ?? "") + ($0.tonelaje.map { ", \(F.miles($0)) kg" } ?? "") }
+            let e = d.estres.compactMap(\.valor)
+            if !e.isEmpty { x.append("estrés medio \(F.n(Est.media(e), 1)) de 3") }
+            if d.pasos > 0 { x.append("\(F.miles(d.pasos)) pasos") }
+            if let h = reg.habitos[d.dia] {
+                if let v = h.alcohol { x.append(v ? "alcohol" : "sin alcohol") }
+                if h.salida == true { x.append("salida de noche") }
+                if let v = h.cafeina { x.append("\(v) cafés") }
+                if let v = h.pantalla { x.append("\(v) min de pantalla en cama") }
+                if h.creatina == true { x.append("creatina") }
+            }
+            if !x.isEmpty { s.append(F.largo(d.dia) + ": " + x.joined(separator: "; ") + ".") }
+        }
+        if let u = sesiones.last { s.append("Última sesión en Hevy, \(F.largo(Cal.dia(u.a))): " + Array(Set(u.series.map(\.ejercicio))).sorted().joined(separator: ", ") + ".") }
+        return s.joined(separator: "\n")
+    }
+}
