@@ -74,9 +74,14 @@ jobs:
           foto() {
             xcrun simctl terminate "$ID" cl.casanueva.recuperacion 2>/dev/null || true
             PID=$(xcrun simctl launch "$ID" cl.casanueva.recuperacion ${2:--demo -ver $1} | awk '{print $2}')
-            sleep ${3:-12}
-            kill -0 "$PID" || { echo "se cerró: $1" | tee -a out/errores.txt; return; }
-            xcrun simctl io "$ID" screenshot --type=jpeg "out/$1$MODO.jpg" >/dev/null 2>&1
+            # El simulador abre lento: espera a que haya algo en pantalla (una captura vacía pesa poco).
+            for i in $(seq 1 20); do
+              sleep 3
+              kill -0 "$PID" || { echo "se cerró: $1" | tee -a out/errores.txt; return; }
+              xcrun simctl io "$ID" screenshot --type=jpeg "out/$1$MODO.jpg" >/dev/null 2>&1
+              [ "$(stat -f %z "out/$1$MODO.jpg")" -gt 130000 ] && { echo "$1$MODO: $((i * 3)) s" >> out/tiempos.txt; sleep 2; xcrun simctl io "$ID" screenshot --type=jpeg "out/$1$MODO.jpg" >/dev/null 2>&1; return; }
+            done
+            echo "en blanco tras 60 s: $1$MODO" | tee -a out/errores.txt
           }
           MODO=""; xcrun simctl ui "$ID" appearance dark
           foto bienvenida "-nada" 25
