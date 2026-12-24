@@ -15,8 +15,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen
-      - run: xcodegen generate
+      - name: Generar el proyecto
+        run: |
+          curl -sfL -o xg.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q xg.zip -d xg
+          ./xg/xcodegen/bin/xcodegen generate
       - name: Compilar sin firma
         run: |
           set -o pipefail
@@ -32,8 +35,43 @@ jobs:
           codesign --force --sign - --entitlements App/Recuperacion.entitlements --generate-entitlement-der Payload/Recuperacion.app
           codesign -d --entitlements - --xml Payload/Recuperacion.app | grep -q com.apple.developer.healthkit
           zip -qry Prueba-Salud.ipa Payload
+          P=Payload/Recuperacion.app/Info.plist
+          echo "::notice title=IPA::$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $P) iOS $(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' $P) $(lipo -archs Payload/Recuperacion.app/Recuperacion) $(du -k Prueba-Salud.ipa | cut -f1)KB"
       - uses: actions/upload-artifact@v4
         with:
           name: Prueba-Salud
           path: Prueba-Salud.ipa
           retention-days: 30
+
+  simulador:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generar el proyecto
+        run: |
+          curl -sfL -o xg.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q xg.zip -d xg
+          ./xg/xcodegen/bin/xcodegen generate
+      - name: Compilar para el simulador
+        run: |
+          set -o pipefail
+          xcodebuild build -project Recuperacion.xcodeproj -scheme Recuperacion \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath dd CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS=App/Recuperacion.entitlements \
+            2>&1 | tee build.log | grep -E "error:|^\*\*" || { tail -80 build.log; exit 1; }
+      - name: Abrir la app y ver que siga viva
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" dd/Build/Products/Debug-iphonesimulator/Recuperacion.app
+          PID=$(xcrun simctl launch "$ID" cl.casanueva.recuperacion | awk '{print $2}')
+          sleep 20
+          kill -0 "$PID" && echo "::notice title=Simulador::La app abrió y sigue corriendo"
+          xcrun simctl io "$ID" screenshot pantalla.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Pantalla
+          path: pantalla.png
+          if-no-files-found: ignore
