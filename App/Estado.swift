@@ -1,0 +1,138 @@
+import SwiftUI
+
+@MainActor
+final class Estado: ObservableObject {
+    @Published private(set) var resultado: Resultado?
+    @Published private(set) var sesiones: [Sesion] = []
+    @Published var registro: Registro { didSet { if !demo { Archivo.guardar(registro, "registro.json") } } }
+    @Published private(set) var cargando = false
+    @Published var aviso: Aviso?
+    @Published var reemplazo: Reemplazo?
+    @AppStorage("conectado") var conectado = false
+
+    struct Aviso: Identifiable { let id = UUID(); var titulo: String; var texto: String }
+    /// Un CSV con menos sesiones que el actual: se pregunta antes de reemplazar.
+    struct Reemplazo: Identifiable { let id = UUID(); var datos: Data; var nuevas: Int; var actuales: Int }
+
+    let demo = ProcessInfo.processInfo.arguments.contains("-demo")
+    private let salud = Salud()
+    private var datos: Datos?
+    private var ultima = Date.distantPast
+    private var tarea: Task<Void, Never>?
+
+    init() {
+        registro = Archivo.leer(Registro.self, "registro.json") ?? Registro()
+        if demo {
+            var c = DateComponents(); (c.year, c.month, c.day, c.hour, c.minute) = (2026, 12, 24, 21, 40)
+            let ahora = Cal.c.date(from: c)!.timeIntervalSince1970
+            let (d, r, s) = Demo.crear(ahora)
+            (datos, registro, sesiones, conectado) = (d, r, s, true)
+            resultado = Motor(datos: d, registro: r, sesiones: s, ahora: ahora).calcular()
+            return
+        }
+        resultado = Archivo.leer(Resultado.self, "resultado.json")
+        if let d = try? Data(contentsOf: Archivo.hevy) { sesiones = (try? Hevy.leer(d)) ?? [] }
+    }
+
+    var hoy: Dia { demo ? 20261224 : Cal.dia(Date().timeIntervalSince1970) }
+    var dia: ResumenDia? { resultado?.hoy.flatMap { $0.dia == hoy ? $0 : nil } }
+    var dudas: [DudaMancuerna] { Hevy.dudas(sesiones, registro) }
+
+    // MARK: Salud
+
+    func conectar() async {
+        do {
+            try await salud.pedirPermiso()
+            conectado = true
+            if registro.nacimiento == nil, let n = salud.nacimiento { registro.nacimiento = n }
+            await actualizar(forzar: true)
+        } catch {
+            aviso = Aviso(titulo: "No se pudo conectar con Salud", texto: error.localizedDescription + Estado.pistaFirma)
+        }
+    }
+
+    private static var pistaFirma: String {
+        Firma.leer().estado == .sinSalud ? "\n\nEsta instalación no trae el permiso de Salud. Instálala con iloader-Salud." : ""
+    }
+
+    func actualizar(forzar: Bool = false) async {
+        guard conectado, !demo, !cargando, forzar || Date().timeIntervalSince(ultima) > 60 else { return }
+        cargando = true
+        defer { cargando = false }
+        do {
+            datos = try await salud.leer()
+            ultima = Date()
+            if registro.nacimiento == nil, let n = salud.nacimiento { registro.nacimiento = n }
+            await calcular()
+        } catch {
+            // Con el teléfono bloqueado Salud no responde: se queda lo último calculado.
+            if resultado == nil { aviso = Aviso(titulo: "No se pudo leer Salud", texto: error.localizedDescription) }
+        }
+    }
+
+    private func calcular() async {
+        guard let datos else { return }
+        let m = Motor(datos: datos, registro: registro, sesiones: sesiones, ahora: demo ? resultado!.calculado : Date().timeIntervalSince1970)
+        let r = await Task.detached(priority: .userInitiated) { m.calcular() }.value
+        resultado = r
+        if !demo { Archivo.guardar(r, "resultado.json") }
+    }
+
+    /// Recalcula poco después del último cambio, no con cada toque.
+    func recalcular() {
+        tarea?.cancel()
+        tarea = Task {
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            if !Task.isCancelled { await calcular() }
+        }
+    }
+
+    // MARK: Hevy
+
+    func importar(_ url: URL) {
+        let permiso = url.startAccessingSecurityScopedResource()
+        defer { if permiso { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let d = try Data(contentsOf: url)
+            let s = try Hevy.leer(d)
+            if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) }
+            if s.count < sesiones.count {
+                reemplazo = Reemplazo(datos: d, nuevas: s.count, actuales: sesiones.count)
+            } else {
+                usar(d)
+            }
+        } catch {
+            aviso = Aviso(titulo: "No se pudo leer el archivo", texto: error.localizedDescription + " Se mantienen tus datos anteriores.")
+        }
+    }
+
+    func usar(_ d: Data) {
+        guard let s = try? Hevy.leer(d) else { return }
+        let antes = sesiones.count
+        try? d.write(to: Archivo.hevy, options: .atomic)
+        sesiones = s
+        let n = max(0, s.count - antes)
+        aviso = Aviso(titulo: "Hevy actualizado", texto: antes == 0 ? "\(s.count) entrenamientos cargados." : n == 0 ? "No hay entrenamientos nuevos. Van \(s.count)." : "\(n) \(n == 1 ? "entrenamiento nuevo" : "entrenamientos nuevos"). Van \(s.count).")
+        recalcular()
+    }
+
+    // MARK: Respaldo
+
+    func respaldo() -> URL? {
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("Respaldo Recupera.json")
+        guard let d = try? JSONEncoder().encode(registro), (try? d.write(to: u, options: .atomic)) != nil else { return nil }
+        return u
+    }
+
+    func restaurar(_ url: URL) {
+        let permiso = url.startAccessingSecurityScopedResource()
+        defer { if permiso { url.stopAccessingSecurityScopedResource() } }
+        guard let d = try? Data(contentsOf: url), let r = try? JSONDecoder().decode(Registro.self, from: d) else {
+            aviso = Aviso(titulo: "No se pudo leer el respaldo", texto: "Se mantienen tus datos anteriores.")
+            return
+        }
+        registro = r
+        recalcular()
+        aviso = Aviso(titulo: "Respaldo cargado", texto: "\(r.habitos.count) días de diario.")
+    }
+}

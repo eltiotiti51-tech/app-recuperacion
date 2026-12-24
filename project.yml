@@ -6,23 +6,33 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   Recuperacion:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [App, Nucleo]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cl.casanueva.recuperacion
         TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Prueba Salud
+        CFBundleDisplayName: Recupera
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: es
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        NSHealthShareUsageDescription: Lee tu pulso, variabilidad cardiaca, sueño y actividad para calcular tu recuperación. Los datos no salen del iPhone.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        ITSAppUsesNonExemptEncryption: false
+        NSHealthShareUsageDescription: Lee tu pulso, variabilidad cardiaca, sueño y actividad para calcular tu recuperación. Todo se calcula en tu iPhone.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Entrenamientos de Hevy (CSV)
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.comma-separated-values-text, public.plain-text]

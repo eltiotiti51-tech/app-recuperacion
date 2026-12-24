@@ -1,0 +1,163 @@
+import SwiftUI
+
+struct SuenoView: View {
+    @EnvironmentObject var e: Estado
+    @State private var abierto = false
+
+    var body: some View {
+        Pantalla(t: "Sueño", sub: "Noche del \(Cal.sumar(e.hoy, -1) % 100) al \(e.hoy % 100) de \(F.meses[e.hoy / 100 % 100 - 1])") {
+            if let r = e.resultado, let d = e.dia {
+                if let n = d.noche { noche(n, d); detalle(n) } else { sinNoche(d) }
+                deuda(d, r)
+                Titulo("Últimas 7 noches")
+                Noches7(dias: Array(r.dias.suffix(7))).frame(height: 194).tarjeta()
+                if let h = r.dormirCerca, let w = r.habitualDespertar {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Cabecera(icono: "moon.fill", t: "Esta noche", c: .sue, flecha: false)
+                        Text("Duérmete cerca de las \(F.horaNoche(h))").font(.title3.bold())
+                        Text("Necesitas \(F.duracion(r.necesidadHoy)) y sueles despertar a las \(F.horaNoche(w)).").font(.subheadline).foregroundColor(.sub)
+                    }
+                    .tarjeta()
+                }
+            }
+        }
+    }
+
+    private func noche(_ n: Noche, _ d: ResumenDia) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Portada(v: F.n(n.puntaje), u: "de 100", palabra: F.duracion(n.minutos), c: .sue)
+            Tira(n: n).frame(height: 44)
+            HStack {
+                Text(F.hora(n.a))
+                Spacer()
+                Text(n.origen == .corregido ? "Corregido por ti" : n.origen == .salud ? "Registrado por el Watch" : "Detectado por pulso y movimiento").font(.footnote).foregroundColor(.sub)
+                Spacer()
+                Text(F.hora(n.b))
+            }
+            .font(.subheadline.weight(.semibold))
+            Button(abierto ? "Listo" : "Corregir horario") { withAnimation { abierto.toggle() } }.buttonStyle(BotonAncho(c: .sue, lleno: false))
+            if abierto { corregir(n, d) }
+        }
+        .tarjeta()
+    }
+
+    private func corregir(_ n: Noche, _ d: ResumenDia) -> some View {
+        VStack(spacing: 10) {
+            paso("Me dormí", F.hora(n.a)) { cambiar(d.dia, Horario(a: n.a + $0 * 900, b: n.b)) }
+            paso("Desperté", F.hora(n.b)) { cambiar(d.dia, Horario(a: n.a, b: n.b + $0 * 900)) }
+            paso("Siesta", F.duracion(Double(e.registro.siestas[d.dia] ?? 0))) {
+                e.registro.siestas[d.dia] = max(0, (e.registro.siestas[d.dia] ?? 0) + Int($0) * 15)
+                e.recalcular()
+            }
+            if n.origen == .corregido {
+                Button("Volver a lo detectado") { e.registro.horarios[d.dia] = nil; e.recalcular() }.font(.subheadline).foregroundColor(.sue).frame(minHeight: 44)
+            }
+        }
+    }
+
+    private func paso(_ t: String, _ v: String, _ f: @escaping (Double) -> Void) -> some View {
+        HStack(spacing: 8) {
+            Text(t).font(.callout)
+            Spacer()
+            ForEach([-1.0, 1.0], id: \.self) { s in
+                if s > 0 { Text(v).font(.system(.body, design: .rounded).weight(.semibold)).frame(minWidth: 62).monospacedDigit() }
+                Button(s < 0 ? "−15" : "+15") { f(s) }
+                    .font(.subheadline.weight(.semibold)).foregroundColor(.primary).frame(width: 52, height: 44).background(Color.pista, in: Capsule())
+                    .accessibilityLabel("\(t), 15 minutos \(s < 0 ? "menos" : "más")")
+            }
+        }
+    }
+
+    private func cambiar(_ d: Dia, _ h: Horario) {
+        guard h.b - h.a >= 3600, h.b - h.a <= 16 * 3600 else { return }
+        e.registro.horarios[d] = h
+        e.recalcular()
+    }
+
+    private func sinNoche(_ d: ResumenDia) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Vacio(icono: "moon.zzz", t: "No hay sueño registrado", d: "Duerme con el reloj puesto. Si dormiste sin él, puedes anotar el horario y ajustarlo.", c: .sue)
+            Button("Anotar la noche a mano") {
+                let t = Cal.inicio(d.dia)
+                cambiar(d.dia, Horario(a: t + 2 * 3600, b: t + 10 * 3600))
+                abierto = true
+            }
+            .buttonStyle(BotonAncho(c: .sue))
+        }
+    }
+
+    private func detalle(_ n: Noche) -> some View {
+        Group {
+            Titulo("Detalle")
+            VStack(spacing: 0) {
+                factor("Horas contra necesidad", "\(F.n(n.suficiencia * 100)) %", n.suficiencia, "Anoche necesitabas \(F.duracion(n.necesidad))")
+                if let x = n.regularidad { factor("Regularidad", "\(F.n(x * 100)) %", x, "Tus horarios variaron \(F.duracion(n.variacion ?? 0)) esta semana") }
+                else { factor("Regularidad", "--", 0, "Aparece con 3 noches en la semana") }
+                factor("Eficiencia", "\(F.n(n.eficiencia * 100)) %", n.eficiencia, "Aproximada: el reloj no siempre nota los ratos despierto", ultima: n.estres == nil && n.pulsoMedio == nil)
+                if let x = n.estres { factor("Estrés nocturno", F.n(x, 1), x / 3, "\(Textos.nivel(estres: x)). Pulso medio de \(F.n(n.pulsoMedio ?? 0)) lpm mientras dormías", c: .ten, ultima: true) }
+                else if let p = n.pulsoMedio { factor("Estrés nocturno", "--", 0, "Calibrando. Pulso medio de \(F.n(p)) lpm mientras dormías", c: .ten, ultima: true) }
+            }
+            .lista()
+        }
+    }
+
+    private func factor(_ n: String, _ v: String, _ f: Double, _ d: String, c: Color = .sue, ultima: Bool = false) -> some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack { Text(n).font(.callout.weight(.semibold)); Spacer(); Numero(v, "", 21) }
+                Barra(f: f, c: c)
+                Text(d).nota()
+            }
+            .padding(.vertical, 14)
+            if !ultima { Raya() }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func deuda(_ d: ResumenDia, _ r: Resultado) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Deuda de sueño").font(.callout.weight(.semibold))
+                    if let x = d.deuda { Tiempo(m: x) } else { Numero("--", "", 32, .sub) }
+                }
+                Spacer()
+                Canvas { g, s in
+                    let q = r.dias.suffix(14).map(\.saldo), w = s.width / 14
+                    for (i, x) in q.enumerated() {
+                        guard let x else { g.fill(Path(ellipseIn: CGRect(x: CGFloat(i) * w + 1.5, y: s.height / 2 - 1.5, width: 3, height: 3)), with: .color(.pista)); continue }
+                        let h = CGFloat(min(180, abs(x)) / 180) * s.height / 2
+                        g.fill(Path(roundedRect: CGRect(x: CGFloat(i) * w, y: x < 0 ? s.height / 2 - h : s.height / 2, width: w * 0.62, height: max(2, h)), cornerRadius: 2), with: .color(x < 0 ? .mal : .sue))
+                    }
+                }
+                .frame(width: 128, height: 40).accessibilityHidden(true)
+            }
+            Text(d.nochesDeuda == 0 ? "Aparece cuando hay noches registradas." : "Acumulada en \(d.nochesDeuda == 14 ? "14 noches" : "\(d.nochesDeuda) \(d.nochesDeuda == 1 ? "noche registrada" : "noches registradas") de las últimas 14"). Rojo es lo que te faltó.").nota()
+        }
+        .tarjeta()
+    }
+}
+
+struct Noches7: View {
+    var dias: [ResumenDia]
+    var body: some View {
+        let q = dias.map { d in d.noche.map { (Cal.minutosNoche($0.a, d.dia) / 60, Cal.minutosNoche($0.b, d.dia) / 60) } }
+        let lo = min(4, floor((q.compactMap { $0?.0 }.min() ?? 6) / 2) * 2), hi = max(18, ceil((q.compactMap { $0?.1 }.max() ?? 16) / 2) * 2)
+        Canvas { g, s in
+            let base = s.height - 20, w = (s.width - 46) / 7
+            func y(_ h: Double) -> CGFloat { 6 + CGFloat((h - lo) / (hi - lo)) * (base - 12) }
+            for h in stride(from: (lo / 4).rounded(.up) * 4 + 2, through: hi, by: 4) {
+                var p = Path(); p.move(to: CGPoint(x: 0, y: y(h))); p.addLine(to: CGPoint(x: s.width - 44, y: y(h)))
+                g.stroke(p, with: .color(.linea), lineWidth: 1)
+                g.draw(Text(F.horaNoche(h * 60)).font(.caption).foregroundColor(.sub), at: CGPoint(x: s.width - 18, y: y(h)))
+            }
+            for i in q.indices {
+                let cx = (CGFloat(i) + 0.5) * w
+                if let (a, b) = q[i] { g.fill(Path(roundedRect: CGRect(x: cx - 8, y: y(a), width: 16, height: y(b) - y(a)), cornerRadius: 8), with: .color(.sue.opacity(i == q.count - 1 ? 1 : 0.42))) }
+                g.draw(Text(F.letra(dias[i].dia)).font(.caption).foregroundColor(.sub), at: CGPoint(x: cx, y: s.height - 6))
+            }
+        }
+        .accessibilityLabel("Horario de las últimas 7 noches")
+        .accessibilityValue(dias.compactMap { d in d.noche.map { "\(F.corto(d.dia)): \(F.hora($0.a)) a \(F.hora($0.b))" } }.joined(separator: ", "))
+    }
+}

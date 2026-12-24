@@ -4,10 +4,14 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['App/**', 'project.yml', '.github/workflows/app.yml']
+    paths: ['App/**', 'Nucleo/**', 'project.yml', '.github/workflows/app.yml']
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: app
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -31,21 +35,21 @@ jobs:
         run: |
           mkdir Payload
           cp -R build/app.xcarchive/Products/Applications/Recuperacion.app Payload/
-          # Firma local: solo deja anotado el permiso para que SideStore lo pida.
+          # Firma local: solo deja anotado el permiso para que el instalador lo pida.
           codesign --force --sign - --entitlements App/Recuperacion.entitlements --generate-entitlement-der Payload/Recuperacion.app
           codesign -d --entitlements - --xml Payload/Recuperacion.app | grep -q com.apple.developer.healthkit
-          zip -qry Prueba-Salud.ipa Payload
+          zip -qry Recupera.ipa Payload
           P=Payload/Recuperacion.app/Info.plist
-          echo "::notice title=IPA::$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $P) iOS $(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' $P) $(lipo -archs Payload/Recuperacion.app/Recuperacion) $(du -k Prueba-Salud.ipa | cut -f1)KB"
+          echo "::notice title=IPA::$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $P) $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' $P) iOS $(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' $P) $(du -k Recupera.ipa | cut -f1)KB"
       - uses: actions/upload-artifact@v4
         with:
-          name: Prueba-Salud
-          path: Prueba-Salud.ipa
-          retention-days: 30
+          name: Recupera
+          path: Recupera.ipa
+          retention-days: 60
 
-  simulador:
+  pantallas:
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Generar el proyecto
@@ -55,23 +59,35 @@ jobs:
           ./xg/xcodegen/bin/xcodegen generate
       - name: Compilar para el simulador
         run: |
+          mkdir -p out
           set -o pipefail
           xcodebuild build -project Recuperacion.xcodeproj -scheme Recuperacion \
             -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath dd CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS=App/Recuperacion.entitlements \
-            2>&1 | tee build.log | grep -E "error:|^\*\*" || { tail -80 build.log; exit 1; }
-      - name: Abrir la app y ver que siga viva
+            2>&1 | tee build.log | grep -E "error:|^\*\*" || { grep -E "error:" build.log | sort -u > out/errores.txt; tail -40 build.log; exit 1; }
+      - name: Capturar cada pantalla con datos inventados
         run: |
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; q=[x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone 1') and 'Max' not in x['name']]; print(q[-1])")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl status_bar "$ID" override --time 21:40 --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$ID" dd/Build/Products/Debug-iphonesimulator/Recuperacion.app
-          PID=$(xcrun simctl launch "$ID" cl.casanueva.recuperacion | awk '{print $2}')
-          sleep 20
-          kill -0 "$PID" && echo "::notice title=Simulador::La app abrió y sigue corriendo"
-          xcrun simctl io "$ID" screenshot pantalla.png
-      - uses: actions/upload-artifact@v4
+          foto() {
+            xcrun simctl terminate "$ID" cl.casanueva.recuperacion 2>/dev/null || true
+            PID=$(xcrun simctl launch "$ID" cl.casanueva.recuperacion ${2:--demo -ver $1} | awk '{print $2}')
+            sleep ${3:-9}
+            kill -0 "$PID" || { echo "se cerró: $1" | tee -a out/errores.txt; return; }
+            xcrun simctl io "$ID" screenshot --type=jpeg "out/$1$MODO.jpg" >/dev/null 2>&1
+          }
+          MODO=""; xcrun simctl ui "$ID" appearance dark
+          foto bienvenida "-nada" 25
+          for v in resumen recuperacion sueno esfuerzo estres edad ajustes diario diario-impacto diario-metas coach; do foto $v; done
+          MODO="-claro"; xcrun simctl ui "$ID" appearance light
+          for v in resumen recuperacion sueno diario edad; do foto $v; done
+          ls -la out
+      - name: Dejar las capturas en la rama salida-pantallas
         if: always()
-        with:
-          name: Pantalla
-          path: pantalla.png
-          if-no-files-found: ignore
+        run: |
+          mkdir -p out; tail -60 build.log > out/final.txt || true
+          cd out && git init -q -b salida-pantallas && git config user.name Claude && git config user.email noreply@anthropic.com
+          git add -A && git commit -qm "Pantallas con datos inventados"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" salida-pantallas

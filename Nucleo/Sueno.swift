@@ -5,8 +5,8 @@ enum DetectorSueno {
     static let bin = 600.0
 
     /// Valores elegidos comparando con 101 noches registradas con el modo Sueño:
-    /// error típico de 24 min al dormirse y 22 min al despertar.
-    struct Ajuste { var k = 1.0; var hueco = 1; var pasos = 15.0; var minimo = 180.0; var contexto = 7.0 }
+    /// error típico de 29 min al dormirse y 17 min al despertar.
+    struct Ajuste { var k = 0.8; var hueco = 1; var pasos = 15.0; var minimo = 180.0; var contexto = 7.0 }
 
     static func detectar(_ d: Dia, _ datos: Datos, hasta: Double = .infinity, _ aj: Ajuste = Ajuste()) -> (a: Double, b: Double, despierto: [Horario])? {
         let t0 = Cal.inicio(d) - 6 * 3600

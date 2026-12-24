@@ -1,102 +1,154 @@
 import Foundation
 import HealthKit
 
-struct Lectura: Identifiable {
-    let id = UUID()
-    let nombre: String
-    let valor: String
-    let fecha: Date?
-    let origen: String
-}
-
-@MainActor
-final class Salud: ObservableObject {
-    @Published var lecturas: [Lectura] = []
-    @Published var error: String?
-    @Published var cargando = false
-
+/// Lee Salud. Nunca escribe en ella.
+struct Salud {
     private let almacen = HKHealthStore()
 
-    private struct Dato {
-        let nombre: String
-        let id: HKQuantityTypeIdentifier
-        let unidad: HKUnit
-        let sufijo: String
-        let decimales: Int
+    static let cantidades: [HKQuantityTypeIdentifier] = [
+        .heartRate, .heartRateVariabilitySDNN, .restingHeartRate, .respiratoryRate, .vo2Max,
+        .stepCount, .activeEnergyBurned, .leanBodyMass, .bodyMass, .height
+    ]
+
+    func pedirPermiso() async throws {
+        guard HKHealthStore.isHealthDataAvailable() else { throw Falla.sinSalud }
+        var tipos: Set<HKObjectType> = [HKSeriesType.heartbeat(), HKObjectType.workoutType(), HKCategoryType(.sleepAnalysis)]
+        Salud.cantidades.forEach { tipos.insert(HKQuantityType($0)) }
+        if let n = HKObjectType.characteristicType(forIdentifier: .dateOfBirth) { tipos.insert(n) }
+        try await almacen.requestAuthorization(toShare: [], read: tipos)
     }
 
-    private let datos: [Dato] = {
+    enum Falla: LocalizedError {
+        case sinSalud
+        var errorDescription: String? { "Este dispositivo no tiene Salud." }
+    }
+
+    var nacimiento: Double? {
+        (try? almacen.dateOfBirthComponents()).flatMap { Calendar.current.date(from: $0) }?.timeIntervalSince1970
+    }
+
+    func leer(dias: Int = 200) async throws -> Datos {
+        let desde = Calendar.current.date(byAdding: .day, value: -dias, to: Date())!
         let porMinuto = HKUnit.count().unitDivided(by: .minute())
-        return [
-            Dato(nombre: "Variabilidad (HRV)", id: .heartRateVariabilitySDNN, unidad: .secondUnit(with: .milli), sufijo: "ms", decimales: 0),
-            Dato(nombre: "Pulso", id: .heartRate, unidad: porMinuto, sufijo: "lpm", decimales: 0),
-            Dato(nombre: "Pulso en reposo", id: .restingHeartRate, unidad: porMinuto, sufijo: "lpm", decimales: 0),
-            Dato(nombre: "Respiración", id: .respiratoryRate, unidad: porMinuto, sufijo: "rpm", decimales: 1),
-            Dato(nombre: "VO₂ máx.", id: .vo2Max, unidad: HKUnit(from: "ml/kg*min"), sufijo: "ml/kg/min", decimales: 1),
-            Dato(nombre: "Pasos (último registro)", id: .stepCount, unidad: .count(), sufijo: "pasos", decimales: 0)
-        ]
-    }()
+        async let pulso = muestras(.heartRate, porMinuto, desde)
+        async let reposo = muestras(.restingHeartRate, porMinuto, nil)
+        async let respiracion = muestras(.respiratoryRate, porMinuto, desde)
+        async let vo2 = muestras(.vo2Max, HKUnit(from: "ml/kg*min"), nil)
+        async let magra = muestras(.leanBodyMass, .gramUnit(with: .kilo), nil)
+        async let peso = muestras(.bodyMass, .gramUnit(with: .kilo), nil)
+        async let altura = muestras(.height, .meter(), nil)
+        async let pasos = suma(.stepCount, .count(), desde, DateComponents(minute: 10))
+        async let energia = suma(.activeEnergyBurned, .kilocalorie(), desde, DateComponents(day: 1))
+        async let sueno = dormido(desde)
+        async let entrenos = entrenamientos(desde)
+        async let hrv = variabilidad()
 
-    func pedirYLeer() async {
-        cargando = true
-        error = nil
-        defer { cargando = false }
-
-        guard HKHealthStore.isHealthDataAvailable() else {
-            error = "Este dispositivo no tiene Salud."
-            return
-        }
-        var tipos: Set<HKObjectType> = [HKSeriesType.heartbeat(), HKObjectType.workoutType()]
-        for dato in datos { tipos.insert(HKQuantityType(dato.id)) }
-        tipos.insert(HKCategoryType(.sleepAnalysis))
-
-        do {
-            try await almacen.requestAuthorization(toShare: [], read: tipos)
-        } catch {
-            self.error = error.localizedDescription
-            return
-        }
-
-        var resultado: [Lectura] = []
-        for dato in datos {
-            resultado.append(await ultima(dato))
-        }
-        resultado.append(await latidos())
-        lecturas = resultado
+        var d = Datos()
+        d.pulso = try await pulso
+        d.reposo = try await reposo
+        d.respiracion = try await respiracion
+        d.vo2 = try await vo2
+        d.masaMagra = try await magra
+        d.peso = try await peso
+        d.altura = try await altura.last?.v
+        d.pasos = try await pasos
+        d.energia = try await energia
+        d.sueno = try await sueno
+        d.entrenos = try await entrenos
+        d.hrv = try await hrv
+        d.ordenar()
+        return d
     }
 
-    private func ultima(_ dato: Dato) async -> Lectura {
-        let consulta = HKSampleQueryDescriptor(
-            predicates: [.quantitySample(type: HKQuantityType(dato.id))],
-            sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
-            limit: 1)
-        do {
-            guard let muestra = try await consulta.result(for: almacen).first else {
-                return Lectura(nombre: dato.nombre, valor: "Sin datos", fecha: nil, origen: "")
-            }
-            let numero = muestra.quantity.doubleValue(for: dato.unidad)
-            let texto = numero.formatted(.number.precision(.fractionLength(dato.decimales)))
-            return Lectura(nombre: dato.nombre, valor: "\(texto) \(dato.sufijo)",
-                           fecha: muestra.endDate, origen: muestra.sourceRevision.source.name)
-        } catch {
-            return Lectura(nombre: dato.nombre, valor: "Error", fecha: nil, origen: error.localizedDescription)
+    private func muestras(_ id: HKQuantityTypeIdentifier, _ unidad: HKUnit, _ desde: Date?) async throws -> [Muestra] {
+        let p = desde.map { HKQuery.predicateForSamples(withStart: $0, end: nil) }
+        let q = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(id), predicate: p)],
+                                        sortDescriptors: [SortDescriptor(\.startDate)])
+        return try await q.result(for: almacen).map { Muestra(t: $0.startDate.timeIntervalSince1970, v: $0.quantity.doubleValue(for: unidad)) }
+    }
+
+    /// Suma por tramos, sin contar dos veces lo que midieron el iPhone y el Watch.
+    private func suma(_ id: HKQuantityTypeIdentifier, _ unidad: HKUnit, _ desde: Date, _ cada: DateComponents) async throws -> [Tramo] {
+        let q = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(id), predicate: HKQuery.predicateForSamples(withStart: desde, end: nil)),
+            options: .cumulativeSum, anchorDate: Calendar.current.startOfDay(for: desde), intervalComponents: cada)
+        return try await q.result(for: almacen).statistics().compactMap { s in
+            guard let v = s.sumQuantity()?.doubleValue(for: unidad), v > 0 else { return nil }
+            return Tramo(a: s.startDate.timeIntervalSince1970, b: s.endDate.timeIntervalSince1970 - 1, v: v)
         }
     }
 
-    /// Series de latidos: sin ellas no se puede calcular RMSSD.
-    private func latidos() async -> Lectura {
-        let consulta = HKSampleQueryDescriptor(
-            predicates: [.sample(type: HKSeriesType.heartbeat())],
-            sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
-            limit: 1)
-        do {
-            guard let serie = try await consulta.result(for: almacen).first as? HKHeartbeatSeriesSample else {
-                return Lectura(nombre: "Latidos uno a uno", valor: "Sin datos", fecha: nil, origen: "")
-            }
-            return Lectura(nombre: "Latidos uno a uno", valor: "\(serie.count) latidos",
-                           fecha: serie.endDate, origen: serie.sourceRevision.source.name)
-        } catch {
-            return Lectura(nombre: "Latidos uno a uno", valor: "Error", fecha: nil, origen: error.localizedDescription)
+    private func dormido(_ desde: Date) async throws -> [Tramo] {
+        let q = HKSampleQueryDescriptor(
+            predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: HKQuery.predicateForSamples(withStart: desde, end: nil))],
+            sortDescriptors: [SortDescriptor(\.startDate)])
+        let valores = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
+        return try await q.result(for: almacen).filter { valores.contains($0.value) }
+            .map { Tramo(a: $0.startDate.timeIntervalSince1970, b: $0.endDate.timeIntervalSince1970, v: 1) }
+    }
+
+    private func entrenamientos(_ desde: Date) async throws -> [Entreno] {
+        let q = HKSampleQueryDescriptor(predicates: [.workout(HKQuery.predicateForSamples(withStart: desde, end: nil))],
+                                        sortDescriptors: [SortDescriptor(\.startDate)])
+        return try await q.result(for: almacen).map {
+            let (n, f) = Salud.nombre($0.workoutActivityType)
+            return Entreno(a: $0.startDate.timeIntervalSince1970, b: $0.endDate.timeIntervalSince1970, nombre: n, fuerza: f)
         }
+    }
+
+    private static func nombre(_ t: HKWorkoutActivityType) -> (String, Bool) {
+        switch t {
+        case .traditionalStrengthTraining, .functionalStrengthTraining: return ("Fuerza", true)
+        case .coreTraining: return ("Core", true)
+        case .cycling: return ("Bicicleta", false)
+        case .running: return ("Carrera", false)
+        case .walking: return ("Caminata", false)
+        case .hiking: return ("Senderismo", false)
+        case .swimming: return ("Natación", false)
+        case .snowboarding: return ("Snowboard", false)
+        case .elliptical: return ("Elíptica", false)
+        case .rowing: return ("Remo", false)
+        case .highIntensityIntervalTraining: return ("Intervalos", false)
+        case .soccer: return ("Fútbol", false)
+        case .yoga: return ("Yoga", false)
+        default: return ("Entrenamiento", false)
+        }
+    }
+
+    // MARK: HRV
+
+    private func variabilidad() async throws -> [LecturaHRV] {
+        var r = try await muestras(.heartRateVariabilitySDNN, .secondUnit(with: .milli), nil)
+            .map { LecturaHRV(t: $0.t, sdnn: $0.v, rmssd: nil) }
+        let q = HKSampleQueryDescriptor(predicates: [.sample(type: HKSeriesType.heartbeat())],
+                                        sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)], limit: 400)
+        guard let series = try? await q.result(for: almacen).compactMap({ $0 as? HKHeartbeatSeriesSample }) else { return r }
+        // Cada serie se lee una vez y el resultado queda guardado.
+        var guardado = Archivo.leer([String: Double].self, "latidos.json") ?? [:]
+        var nuevos = false
+        for s in series {
+            let k = s.uuid.uuidString
+            if guardado[k] == nil {
+                guardado[k] = await rmssd(s) ?? 0
+                nuevos = true
+            }
+            guard let v = guardado[k], v > 0 else { continue }
+            let t = s.startDate.timeIntervalSince1970
+            let i = r.desde(t - 90) { $0.t }
+            if let j = (i..<min(r.count, i + 4)).min(by: { abs(r[$0].t - t) < abs(r[$1].t - t) }), abs(r[j].t - t) < 90 { r[j].rmssd = v }
+        }
+        if nuevos { Archivo.guardar(guardado, "latidos.json") }
+        return r
+    }
+
+    private func rmssd(_ s: HKHeartbeatSeriesSample) async -> Double? {
+        var t: [Double] = [], c: [Bool] = []
+        do {
+            for try await l in HKHeartbeatSeriesQueryDescriptor(s).results(for: almacen) {
+                t.append(l.timeIntervalSinceStart)
+                c.append(l.precededByGap)
+            }
+        } catch { return nil }
+        return RMSSD.calcular(t, cortes: c)
     }
 }
