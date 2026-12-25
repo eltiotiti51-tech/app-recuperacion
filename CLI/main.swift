@@ -142,12 +142,17 @@ if args.count < 2 || args[1] == "pruebas" {
     let viejo = Data(#"{"habitos":{},"horarios":{},"siestas":{},"metas":{"dormir":5,"pantalla":4,"entrenar":4,"creatina":7},"mancuernas":{}}"#.utf8)
     ver("lee el diario de la versión anterior", (try? JSONDecoder().decode(Registro.self, from: viejo)) != nil)
     ver("estrés de la semana", res.dias.suffix(6).allSatisfy { $0.estresMedio != nil }, res.dias.suffix(7).map { F.n($0.estresMedio ?? -1, 1) }.joined(separator: " "))
-    let todos: Set<String> = ["dormir", "manana", "renovar"]
+    let todos: Set<String> = ["respirar", "cargar", "dormir", "diario", "renovar"]
     let pl = Plan.crear(res, encendidos: todos, vence: ahora + 7 * 86400, ahora: ahora)
-    func cu(_ i: String) -> String { pl.first { $0.id == i }.map { "\(Cal.dia($0.t)) \(F.hora($0.t))" } ?? "no" }
-    ver("avisos a la hora que toca", cu("dormir-0") == "no" && cu("dormir-1").hasPrefix("20261225 00:") && cu("manana-0") == "no" && cu("manana-1").hasPrefix("20261225 1") && cu("renovar-2") == "20261229 12:00" && Set(pl.map(\.id)).isSubset(of: Set(Plan.ids)), "dormir \(cu("dormir-1")) mañana \(cu("manana-1")) renovar \(cu("renovar-2"))")
-    let pl0 = Plan.crear(nil, encendidos: ["manana", "dormir"], vence: nil, ahora: ahora)
-    ver("avisos sin historia", pl0.first?.id == "manana-1" && F.hora(pl0[0].t) == "11:15" && !pl0.contains { $0.id.hasPrefix("dormir") })
+    func cu(_ q: [Plan.Item], _ i: String) -> String { q.first { $0.id == i }.map { "\(Cal.dia($0.t)) \(F.hora($0.t))" } ?? "no" }
+    let horas = ["respirar-1", "cargar-1", "dormir-1", "diario-0", "diario-1", "renovar-2"].map { "\($0) \(cu(pl, $0))" }.joined(separator: ", ")
+    ver("avisos a la hora que toca", cu(pl, "dormir-0") == "no" && cu(pl, "dormir-1").hasPrefix("20261225 00:") && cu(pl, "cargar-1").hasPrefix("20261224 22:") && cu(pl, "respirar-0") == "no"
+        && cu(pl, "respirar-1").hasPrefix("20261225 09:") && cu(pl, "diario-0") == "no" && cu(pl, "diario-1") == "20261225 21:30" && cu(pl, "renovar-2") == "20261229 12:00" && Set(pl.map(\.id)).isSubset(of: Set(Plan.ids)), horas)
+    let pl0 = Plan.crear(nil, encendidos: todos, vence: nil, ahora: ahora)
+    ver("avisos sin historia", cu(pl0, "respirar-1") == "20261225 10:00" && cu(pl0, "cargar-0") == "no" && cu(pl0, "cargar-1") == "20261224 23:00" && cu(pl0, "dormir-1") == "no")
+    ver("hora de respirar elegida", cu(Plan.crear(res, encendidos: ["respirar"], despertar: 8 * 60 + 30, vence: nil, ahora: ahora), "respirar-1") == "20261225 08:30")
+    let tarde = Cal.inicio(hoyDemo) + 20 * 3600
+    ver("diario solo si falta", cu(Plan.crear(res, encendidos: todos, diarioCompleto: true, vence: nil, ahora: tarde), "diario-0") == "no" && cu(Plan.crear(res, encendidos: todos, vence: nil, ahora: tarde), "diario-0") == "20261224 21:30")
     let im = Diario.impacto(res, r)
     for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }
     ver("el alcohol baja la recuperación", (im.listos.first { $0.nombre == "Alcohol" }?.diferencia ?? 0) < -5)

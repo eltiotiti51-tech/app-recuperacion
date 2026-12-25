@@ -1,4 +1,6 @@
+import BackgroundTasks
 import SwiftUI
+import WidgetKit
 
 @MainActor
 final class Estado: ObservableObject {
@@ -8,6 +10,8 @@ final class Estado: ObservableObject {
     @Published private(set) var cargando = false
     @Published var aviso: Aviso?
     @Published var reemplazo: Reemplazo?
+    /// Pantalla que pidió abrir un widget.
+    @Published var ir: String?
     @AppStorage("conectado") var conectado = false
 
     struct Aviso: Identifiable { let id = UUID(); var titulo: String; var texto: String }
@@ -81,8 +85,27 @@ final class Estado: ObservableObject {
         resultado = r
         if !demo {
             Archivo.guardar(r, "resultado.json")
-            await Avisos.programar(r)
+            publicar()
+            await Avisos.programar(r, registro)
         }
+    }
+
+    /// Deja lo último a los widgets.
+    func publicar() {
+        guard !demo, let r = resultado else { return }
+        if Buzon.guardar(r, registro) { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
+    // MARK: Segundo plano
+
+    /// SideStore cambia el identificador de la app y también este.
+    static let tareaFondo = (Bundle.main.bundleIdentifier ?? "") + ".actualizar"
+
+    /// El iPhone decide cuándo; suele ser más seguido si la app se abre a diario.
+    static func pedirFondo() {
+        let t = BGAppRefreshTaskRequest(identifier: tareaFondo)
+        t.earliestBeginDate = Date(timeIntervalSinceNow: 40 * 60)
+        try? BGTaskScheduler.shared.submit(t)
     }
 
     /// Recalcula poco después del último cambio, no con cada toque.

@@ -6,7 +6,7 @@ let package = Package(
     name: "motor",
     targets: [
         .executableTarget(name: "motor", path: ".",
-                          exclude: ["App", "sidestore", "iloader", "README.md", "project.yml"],
+                          exclude: ["App", "Compartido", "Widgets", "sidestore", "iloader", "README.md", "project.yml"],
                           sources: ["Nucleo", "CLI"])
     ]
 )

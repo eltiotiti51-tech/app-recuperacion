@@ -126,10 +126,35 @@ struct SobreMiView: View {
 struct AvisosSeccion: View {
     @EnvironmentObject var e: Estado
     @State private var bloqueado = false
+    @AppStorage(Avisos.Tipo.respirar.clave) private var respirar = false
+    @State private var elegida = UserDefaults.standard.object(forKey: Avisos.claveHora) as? Int
+
+    /// Automática con la costumbre de despertar, o una hora fija.
+    @ViewBuilder private var hora: some View {
+        let costumbre = e.resultado?.habitualDespertar.map { (Int($0.rounded()) + 1080) % 1440 } ?? 600
+        Toggle("Elegir la hora yo", isOn: Binding(get: { elegida != nil }, set: { fijar($0 ? costumbre : nil) }))
+        if let m = elegida {
+            DatePicker("Hora", selection: Binding(get: { Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(m) * 60) }, set: {
+                let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
+                fijar((c.hour ?? 10) * 60 + (c.minute ?? 0))
+            }), displayedComponents: .hourAndMinute)
+        } else {
+            LabeledContent("Hora automática", value: String(format: "%02d:%02d", costumbre / 60, costumbre % 60))
+        }
+    }
+
+    private func fijar(_ m: Int?) {
+        elegida = m
+        UserDefaults.standard.set(m, forKey: Avisos.claveHora)
+        Task { await Avisos.programar(e.resultado, e.registro) }
+    }
 
     var body: some View {
         Section {
-            ForEach(Avisos.Tipo.allCases) { Interruptor(t: $0, bloqueado: $bloqueado) }
+            ForEach(Avisos.Tipo.allCases) { t in
+                Interruptor(t: t, bloqueado: $bloqueado)
+                if t == .respirar, respirar { hora }
+            }
             if bloqueado {
                 Button("Permitir avisos en Ajustes del iPhone") { URL(string: UIApplication.openNotificationSettingsURLString).map { UIApplication.shared.open($0) } }
             }
@@ -151,7 +176,7 @@ struct AvisosSeccion: View {
                 si = v
                 Task {
                     if v, !(await Avisos.pedir()) { si = false; bloqueado = true }
-                    await Avisos.programar(e.resultado)
+                    await Avisos.programar(e.resultado, e.registro)
                 }
             })) { VStack(alignment: .leading, spacing: 2) { Text(t.nombre); Text(t.detalle).nota() } }
         }

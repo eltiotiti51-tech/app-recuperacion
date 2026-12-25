@@ -11,7 +11,7 @@ struct AjustesView: View {
 
     var body: some View {
         Form {
-            Section { NavigationLink("Cómo se ven tus datos", value: Ruta.vistas) }
+            Section { NavigationLink("Cómo se ven tus datos", value: Ruta.vistas); NavigationLink("Widgets", value: Ruta.widgets) }
             Section("Tú") {
                 NavigationLink(value: Ruta.receso) { LabeledContent("Receso deportivo", value: e.registro.receso(e.hoy) == nil ? "No" : "Sí") }
                 NavigationLink(value: Ruta.sobreMi) { LabeledContent("Sobre mí", value: (e.registro.notas ?? []).isEmpty ? "" : "\(e.registro.notas!.count)") }

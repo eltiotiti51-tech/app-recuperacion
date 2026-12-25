@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['App/**', 'Nucleo/**', 'project.yml', '.github/workflows/app.yml']
+    paths: ['App/**', 'Compartido/**', 'Widgets/**', 'Nucleo/**', 'project.yml', '.github/workflows/app.yml']
 
 permissions:
   contents: write
@@ -36,6 +36,9 @@ jobs:
           mkdir Payload
           cp -R build/app.xcarchive/Products/Applications/Recuperacion.app Payload/
           # Firma local: solo deja anotado el permiso para que el instalador lo pida.
+          X=Payload/Recuperacion.app/PlugIns/ZenitWidgets.appex
+          codesign --force --sign - --entitlements Widgets/Widgets.entitlements --generate-entitlement-der "$X"
+          codesign -d --entitlements - --xml "$X" | grep -q group.cl.casanueva.zenit
           codesign --force --sign - --entitlements App/Recuperacion.entitlements --generate-entitlement-der Payload/Recuperacion.app
           codesign -d --entitlements - --xml Payload/Recuperacion.app | grep -q com.apple.developer.healthkit
           zip -qry Zenit.ipa Payload
@@ -84,9 +87,13 @@ jobs:
             echo "en blanco tras 60 s: $1$MODO" | tee -a out/errores.txt
           }
           TODO="-vistaRecuperacion circulo -vistaSueno circulo -vistaEsfuerzo circulo -vistaEdad circulo"
-          MODO=""; xcrun simctl ui "$ID" appearance dark
-          for v in resumen recuperacion estres ajustes; do foto $v; done
-          MODO="-receso"; for v in resumen receso sobreMi esfuerzo; do foto $v "-demo -receso -ver $v"; done
+          MODO=""; xcrun simctl ui "$ID" appearance light
+          for v in widgets resumen ajustes; do foto $v; done
+          for y in 620 1280; do MODO="-$y"; foto widgets "-demo -ver widgets -corrido $y"; done
+          MODO="-circulo"; foto widgets "-demo -ver widgets $TODO"
+          MODO="-receso"; for v in resumen receso sobreMi; do foto $v "-demo -receso -ver $v"; done
+          xcrun simctl ui "$ID" appearance dark
+          MODO="-oscuro"; for v in estres recuperacion; do foto $v; done; foto widgets "-demo -ver widgets -corrido 620"
           ls -la out
       - name: Dejar las capturas en la rama salida-pantallas
         if: always()

@@ -6,13 +6,15 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.2"
-    CURRENT_PROJECT_VERSION: "5"
+    MARKETING_VERSION: "1.3"
+    CURRENT_PROJECT_VERSION: "6"
 targets:
   Recuperacion:
     type: application
     platform: iOS
-    sources: [App, Nucleo]
+    sources: [App, Compartido, Nucleo]
+    dependencies:
+      - target: ZenitWidgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cl.casanueva.recuperacion
@@ -31,8 +33,31 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
         NSHealthShareUsageDescription: Lee tu pulso, variabilidad cardiaca, sueño, sesiones de Respirar y actividad para calcular tu recuperación. Todo se calcula en tu iPhone.
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [cl.casanueva.recuperacion.actualizar]
+        CFBundleURLTypes:
+          - CFBundleURLName: zenit
+            CFBundleURLSchemes: [zenit]
         CFBundleDocumentTypes:
           - CFBundleTypeName: Entrenamientos de Hevy (CSV)
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.comma-separated-values-text, public.plain-text]
+  ZenitWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Widgets, Compartido, Nucleo]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cl.casanueva.recuperacion.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Zenit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: es
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

@@ -9,14 +9,21 @@ struct RecuperacionApp: App {
         WindowGroup {
             Raiz().environmentObject(e)
                 .environment(\.locale, Locale(identifier: "es_CL"))
-                .onOpenURL { if $0.isFileURL { e.importar($0) } }
-                .onChange(of: fase) { if $0 == .active { Task { await e.actualizar() } } }
+                .onOpenURL { if $0.isFileURL { e.importar($0) } else if $0.scheme == "zenit" { e.ir = $0.host } }
+                .onChange(of: fase) {
+                    if $0 == .active { Task { await e.actualizar() } }
+                    if $0 == .background, !e.demo { e.publicar(); Estado.pedirFondo() }
+                }
                 .task { await e.actualizar() }
+        }
+        .backgroundTask(.appRefresh(Estado.tareaFondo)) {
+            await Estado.pedirFondo()
+            await e.actualizar(forzar: true)
         }
     }
 }
 
-enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas, receso, sobreMi }
+enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas, receso, sobreMi, widgets }
 
 struct Raiz: View {
     @EnvironmentObject var e: Estado
@@ -56,6 +63,7 @@ struct Raiz: View {
                     case .mancuernas: MancuernasView()
                     case .receso: RecesoView()
                     case .sobreMi: SobreMiView()
+                    case .widgets: WidgetsView()
                     }
                 }
             }
@@ -64,6 +72,15 @@ struct Raiz: View {
             NavigationStack { CoachView() }.tabItem { Label("Coach", systemImage: "bubble.left.fill") }.tag(2)
         }
         .tint(.coach)
+        .onChange(of: e.ir) { _ in abrir() }
+        .onAppear(perform: abrir)
+    }
+
+    private func abrir() {
+        guard let x = e.ir else { return }
+        pestana = 0
+        camino = Ruta(rawValue: x).map { [$0] } ?? []
+        e.ir = nil
     }
 }
 

@@ -46,7 +46,9 @@ struct DiarioView: View {
     private func poner<T>(_ k: WritableKeyPath<Habitos, T?>, _ v: T?) {
         var x = h
         x[keyPath: k] = v
+        let antes = h.anotados
         e.registro.habitos[dia] = x
+        if !e.demo, (antes == 6) != (x.anotados == 6) { Task { await Avisos.programar(e.resultado, e.registro) } }
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
