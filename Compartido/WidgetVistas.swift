@@ -146,14 +146,14 @@ struct WidgetCuatro: View {
 
     private func uno(_ p: Parte, _ d: ResumenDia?) -> some View {
         let l = Lectura(p, x.resultado, d)
-        return Anillo(l: l, lado: 62, plano: plano, conMarca: p == .estres) {
+        return Anillo(l: l, lado: 58, plano: plano, conMarca: p == .estres) {
             VStack(spacing: 2) {
-                Numero(l.texto, "", 18, l.f == nil ? .sub : .primary)
+                Numero(l.texto, "", 17, l.f == nil ? .sub : .primary)
                 Image(systemName: p.icono).font(.system(size: 9, weight: .bold)).foregroundColor(plano ? .primary : p.color)
             }
             .padding(.top, 3)
         }
-        .frame(maxWidth: .infinity, minHeight: 62, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: 58, alignment: .top)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(p.nombre): \(l.texto)")
     }
 }

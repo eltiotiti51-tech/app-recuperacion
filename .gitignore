@@ -6,3 +6,4 @@ App/Info.plist
 *.csv
 exportar*
 .build/
+Widgets/Info.plist

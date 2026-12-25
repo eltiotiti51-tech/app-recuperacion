@@ -16,6 +16,7 @@ struct AjustesView: View {
                 NavigationLink(value: Ruta.receso) { LabeledContent("Receso deportivo", value: e.registro.receso(e.hoy) == nil ? "No" : "Sí") }
                 NavigationLink(value: Ruta.sobreMi) { LabeledContent("Sobre mí", value: (e.registro.notas ?? []).isEmpty ? "" : "\(e.registro.notas!.count)") }
             }
+            Section("Diario") { NavigationLink("Hábitos y recordatorios", value: Ruta.habitos) }
             AvisosSeccion()
             Section("Tus datos") {
                 DatePicker("Fecha de nacimiento", selection: Binding(

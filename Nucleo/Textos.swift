@@ -120,7 +120,7 @@ enum Textos {
                 if let v = h.alcohol { x.append(v ? "alcohol" : "sin alcohol") }
                 if h.salida == true { x.append("salida de noche") }
                 if let v = h.cafeina { x.append("\(v) cafés") }
-                if let v = h.pantalla { x.append("\(v) min de pantalla en cama") }
+                if let v = h.pantalla { x.append("\(v) min de celular en la cama") }
                 if h.creatina == true { x.append("creatina") }
             }
             if !x.isEmpty { s.append(F.largo(d.dia) + ": " + x.joined(separator: "; ") + ".") }

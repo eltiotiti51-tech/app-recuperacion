@@ -39,10 +39,9 @@ enum Avisos {
         let ahora = Date()
         let c = UNUserNotificationCenter.current()
         c.removePendingNotificationRequests(withIdentifiers: Plan.ids)
-        guard Tipo.allCases.contains(where: \.encendido) else { return }
+        guard Tipo.allCases.contains(where: \.encendido) || !(registro.recordatorios ?? [:]).isEmpty else { return }
         let encendidos = Set(Tipo.allCases.filter(\.encendido).map(\.rawValue))
-        for a in Plan.crear(r, encendidos: encendidos, despertar: UserDefaults.standard.object(forKey: claveHora) as? Int,
-                                 diarioCompleto: registro.habitos[Cal.dia(ahora.timeIntervalSince1970)]?.anotados == 6, vence: Firma.leer().vence?.timeIntervalSince1970, ahora: ahora.timeIntervalSince1970) {
+        for a in Plan.crear(r, registro, encendidos: encendidos, despertar: UserDefaults.standard.object(forKey: claveHora) as? Int, vence: Firma.leer().vence?.timeIntervalSince1970, ahora: ahora.timeIntervalSince1970) {
             let n = UNMutableNotificationContent()
             n.title = a.titulo
             n.body = a.texto

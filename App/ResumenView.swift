@@ -166,8 +166,8 @@ struct ResumenView: View {
 
     private func paraHoy(_ r: Resultado, _ d: ResumenDia) -> some View {
         VStack(spacing: 0) {
-            let h = e.registro.habitos[e.hoy] ?? Habitos()
-            Button { irA(1) } label: { Enlace(icono: "book.closed.fill", c: .rec, t: h.anotados == 6 ? "Diario completo" : "Completa tu diario", d: h.anotados == 6 ? "Anotaste los 6 hábitos de hoy" : "Llevas \(h.anotados) de 6 hábitos") }
+            let listo = e.registro.completo(e.hoy), n = e.registro.anotados(e.hoy), total = e.registro.seguidos.count
+            Button { irA(1) } label: { Enlace(icono: "book.closed.fill", c: .rec, t: listo ? "Diario completo" : "Completa tu diario", d: total == 0 ? "No sigues ningún hábito" : listo ? "Anotaste todo lo de hoy" : "Llevas \(n) de \(total) hábitos") }
             Raya()
             NavigationLink(value: Ruta.estres) { Enlace(icono: "wind", c: .ten, t: "Respirar al despertar", d: (d.horaHRV ?? d.horaRespiro).map { "Listo a las \(F.hora($0))" } ?? "1 minuto acostado, antes del café") }
             Raya()

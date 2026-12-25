@@ -5,10 +5,10 @@ enum Plan {
     struct Item: Equatable { var id: String; var t: Double; var titulo: String; var texto: String }
 
     private static let dias = 5
-    static let ids = (0...dias).flatMap { ["respirar-\($0)", "cargar-\($0)", "dormir-\($0)", "diario-\($0)"] } + ["renovar-1", "renovar-2"]
+    static let ids = (0...dias).flatMap { k in ["respirar", "cargar", "dormir", "diario"].map { "\($0)-\(k)" } + Habito.allCases.map { "habito-\($0.rawValue)-\(k)" } } + ["renovar-1", "renovar-2"]
 
     /// `despertar`: minutos desde la medianoche elegidos por la persona; nil usa la costumbre.
-    static func crear(_ r: Resultado?, encendidos: Set<String>, despertar: Int? = nil, diarioCompleto: Bool = false, vence: Double?, ahora: Double) -> [Item] {
+    static func crear(_ r: Resultado?, _ reg: Registro = Registro(), encendidos: Set<String>, despertar: Int? = nil, vence: Double?, ahora: Double) -> [Item] {
         var q: [Item] = []
         let hoy = Cal.dia(ahora)
         // Los minutos de la noche se cuentan desde las 18:00 del día anterior.
@@ -28,7 +28,12 @@ enum Plan {
             if let n = dormir, let r {
                 poner("dormir", k, hora(d, n - 45), "Prepárate para dormir", "Duérmete cerca de las \(F.horaNoche(n)) para completar \(F.duracion(r.necesidadHoy)).")
             }
-            if k > 0 || !diarioCompleto { poner("diario", k, Cal.inicio(d) + 21.5 * 3600, "Completa tu diario", "Toma menos de un minuto.") }
+            if k > 0 || reg.pendiente(d) { poner("diario", k, Cal.inicio(d) + 21.5 * 3600, "Completa tu diario", "Toma menos de un minuto.") }
+            // El iPhone guarda hasta 64 avisos: los hábitos se programan para 4 días.
+            for h in reg.seguidos where k < 4 && (k > 0 || (reg.habitos[h.deAnoche ? Cal.sumar(d, -1) : d] ?? Habitos()).falta(h)) {
+                guard let m = reg.recordatorios?[h.rawValue] else { continue }
+                q.append(Item(id: "habito-\(h.rawValue)-\(k)", t: Cal.inicio(d) + Double(m) * 60, titulo: h.recordatorio.titulo, texto: h.recordatorio.texto))
+            }
         }
         if let v = vence {
             for k in [2, 1] {

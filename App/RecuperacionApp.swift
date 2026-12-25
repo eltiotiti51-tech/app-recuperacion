@@ -23,7 +23,7 @@ struct RecuperacionApp: App {
     }
 }
 
-enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas, receso, sobreMi, widgets }
+enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas, receso, sobreMi, widgets, habitos }
 
 struct Raiz: View {
     @EnvironmentObject var e: Estado
@@ -64,11 +64,12 @@ struct Raiz: View {
                     case .receso: RecesoView()
                     case .sobreMi: SobreMiView()
                     case .widgets: WidgetsView()
+                    case .habitos: HabitosView()
                     }
                 }
             }
             .tabItem { Label("Resumen", systemImage: "heart.fill") }.tag(0)
-            NavigationStack { DiarioView() }.tabItem { Label("Diario", systemImage: "book.closed.fill") }.tag(1)
+            NavigationStack { DiarioView().navigationDestination(for: Ruta.self) { _ in HabitosView() } }.tabItem { Label("Diario", systemImage: "book.closed.fill") }.tag(1)
             NavigationStack { CoachView() }.tabItem { Label("Coach", systemImage: "bubble.left.fill") }.tag(2)
         }
         .tint(.coach)

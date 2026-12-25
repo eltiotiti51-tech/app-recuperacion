@@ -23,54 +23,63 @@ struct DiarioView: View {
     private var hoy: some View {
         Group {
             HStack {
-                Text(h.anotados == 6 ? "Diario completo." : "Anotaste \(h.anotados) de 6 hábitos.").font(.callout)
+                Text(e.registro.completo(dia) ? "Diario completo." : "Anotaste \(e.registro.anotados(dia)) de \(e.registro.seguidos.count) hábitos.").font(.callout)
                 Spacer()
                 Button { atras += 1 } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.disabled(atras >= 13).accessibilityLabel("Día anterior")
                 Text(atras == 0 ? "Hoy" : atras == 1 ? "Ayer" : F.corto(dia)).font(.subheadline.weight(.semibold)).frame(minWidth: 48)
                 Button { atras -= 1 } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }.disabled(atras == 0).accessibilityLabel("Día siguiente")
             }
             .padding(.leading, 4)
+            if e.registro.seguidos.isEmpty {
+                Vacio(icono: "book.closed", t: "No sigues ningún hábito", d: "Enciende los que quieras en Hábitos y recordatorios.", c: .rec)
+            }
             VStack(spacing: 0) {
-                siNo("wineglass.fill", .edad, "Alcohol", "Cualquier cantidad", \.alcohol)
-                siNo("moon.stars.fill", .sue, "Salida de noche", "Después de las 02:00", \.salida)
-                cuenta("cup.and.saucer.fill", .esf, "Cafeína", "Tazas", \.cafeina, 1)
-                cuenta("iphone", .ten, "Pantalla", "Minutos en cama", \.pantalla, 15)
-                siNo("pills.fill", .rec, "Creatina", "Dosis del día", \.creatina)
-                siNo("star.fill", .coach, "Suplementos", "Los de siempre", \.suplementos, ultima: true)
+                ForEach(e.registro.seguidos) { x in fila(x, ultima: x == e.registro.seguidos.last) }
             }
             .lista()
+            NavigationLink(value: Ruta.habitos) { Enlace(icono: "slider.horizontal.3", c: .coach, t: "Hábitos y recordatorios", d: "Elige cuáles sigues y a qué hora avisar") }.buttonStyle(.plain).lista()
             Text("El impacto aparece cuando hay al menos \(Diario.minimo) días con el hábito y \(Diario.minimo) sin él.").nota().padding(.horizontal, 4)
+        }
+    }
+
+    @ViewBuilder private func fila(_ x: Habito, ultima: Bool) -> some View {
+        switch x {
+        case .alcohol: siNo(x, \.alcohol, ultima)
+        case .salida: siNo(x, \.salida, ultima)
+        case .cafeina: cuenta(x, \.cafeina, 1, ultima)
+        case .pantalla: cuenta(x, \.pantalla, 15, ultima)
+        case .creatina: siNo(x, \.creatina, ultima)
+        case .suplementos: siNo(x, \.suplementos, ultima)
         }
     }
 
     private func poner<T>(_ k: WritableKeyPath<Habitos, T?>, _ v: T?) {
         var x = h
         x[keyPath: k] = v
-        let antes = h.anotados
         e.registro.habitos[dia] = x
-        if !e.demo, (antes == 6) != (x.anotados == 6) { Task { await Avisos.programar(e.resultado, e.registro) } }
+        if !e.demo, dia == e.hoy { Task { await Avisos.programar(e.resultado, e.registro) } }
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
-    private func etiqueta(_ i: String, _ c: Color, _ t: String, _ d: String) -> some View {
+    private func etiqueta(_ x: Habito) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: i).font(.system(size: 15)).foregroundColor(.sobre).frame(width: 34, height: 34).background(c, in: Circle())
-            VStack(alignment: .leading) { Text(t).font(.callout.weight(.semibold)); Text(d).nota() }
+            x.insignia
+            VStack(alignment: .leading) { Text(x.nombre).font(.callout.weight(.semibold)); Text(x.detalle).nota() }
             Spacer(minLength: 0)
         }
     }
 
-    private func siNo(_ i: String, _ c: Color, _ t: String, _ d: String, _ k: WritableKeyPath<Habitos, Bool?>, ultima: Bool = false) -> some View {
+    private func siNo(_ x: Habito, _ k: WritableKeyPath<Habitos, Bool?>, _ ultima: Bool) -> some View {
         VStack(spacing: 0) {
             HStack {
-                etiqueta(i, c, t, d)
+                etiqueta(x)
                 HStack(spacing: 0) {
                     ForEach([false, true], id: \.self) { v in
                         let on = h[keyPath: k] == v
                         Button(v ? "Sí" : "No") { poner(k, on ? nil : v) }
                             .font(.callout.weight(.semibold)).foregroundColor(on && v ? .sobre : .primary).frame(width: 46, height: 44)
                             .background(on ? (v ? Color.coach : .segmento) : .clear, in: Capsule())
-                            .accessibilityLabel("\(t): \(v ? "sí" : "no")").accessibilityAddTraits(on ? .isSelected : [])
+                            .accessibilityLabel("\(x.nombre): \(v ? "sí" : "no")").accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
                 .padding(2).background(Color.pista, in: Capsule())
@@ -80,20 +89,20 @@ struct DiarioView: View {
         }
     }
 
-    private func cuenta(_ i: String, _ c: Color, _ t: String, _ d: String, _ k: WritableKeyPath<Habitos, Int?>, _ paso: Int) -> some View {
+    private func cuenta(_ x: Habito, _ k: WritableKeyPath<Habitos, Int?>, _ paso: Int, _ ultima: Bool) -> some View {
         VStack(spacing: 0) {
             HStack {
-                etiqueta(i, c, t, d)
+                etiqueta(x)
                 HStack(spacing: 0) {
                     let v = h[keyPath: k]
-                    Button { poner(k, max(0, (v ?? 0) - paso)) } label: { Image(systemName: "minus").frame(width: 40, height: 44) }.accessibilityLabel("Menos \(t.lowercased())")
+                    Button { poner(k, max(0, (v ?? 0) - paso)) } label: { Image(systemName: "minus").frame(width: 40, height: 44) }.accessibilityLabel("Menos \(x.nombre.lowercased())")
                     Text(v.map(String.init) ?? "Falta").font(.callout.weight(.semibold)).frame(minWidth: 42).monospacedDigit()
-                    Button { poner(k, (v ?? 0) + paso) } label: { Image(systemName: "plus").frame(width: 40, height: 44) }.accessibilityLabel("Más \(t.lowercased())")
+                    Button { poner(k, (v ?? 0) + paso) } label: { Image(systemName: "plus").frame(width: 40, height: 44) }.accessibilityLabel("Más \(x.nombre.lowercased())")
                 }
                 .foregroundColor(.primary).padding(2).background(Color.pista, in: Capsule())
             }
             .padding(.vertical, 12)
-            Raya()
+            if !ultima { Raya() }
         }
     }
 
@@ -168,5 +177,81 @@ struct DiarioView: View {
         case "entrenar": e.registro.metas.entrenar = n
         default: e.registro.metas.creatina = n
         }
+    }
+}
+
+extension Habito {
+    var insignia: some View {
+        let (i, c): (String, Color) = {
+            switch self {
+            case .alcohol: return ("wineglass.fill", .edad)
+            case .salida: return ("moon.stars.fill", .sue)
+            case .cafeina: return ("cup.and.saucer.fill", .esf)
+            case .pantalla: return ("iphone", .ten)
+            case .creatina: return ("pills.fill", .rec)
+            case .suplementos: return ("star.fill", .coach)
+            }
+        }()
+        return Image(systemName: i).font(.system(size: 15)).foregroundColor(.sobre).frame(width: 34, height: 34).background(c, in: Circle())
+    }
+}
+
+/// Qué hábitos se siguen y a qué hora se recuerda cada uno.
+struct HabitosView: View {
+    @EnvironmentObject var e: Estado
+    @State private var bloqueado = false
+
+    var body: some View {
+        Form {
+            ForEach(Habito.allCases) { x in
+                let si = e.registro.seguidos.contains(x), hora = e.registro.recordatorios?[x.rawValue]
+                Section {
+                    Toggle(isOn: Binding(get: { si }, set: { seguir(x, $0) })) {
+                        HStack(spacing: 10) {
+                            x.insignia
+                            VStack(alignment: .leading) { Text(x.nombre).font(.callout.weight(.semibold)); Text(x.detalle).nota() }
+                        }
+                    }
+                    if si {
+                        Toggle("Recordarme", isOn: Binding(get: { hora != nil }, set: { avisar(x, $0 ? x.horaInicial : nil) }))
+                        if let m = hora {
+                            DatePicker("Hora", selection: Binding(get: { Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(m) * 60) }, set: {
+                                let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
+                                avisar(x, (c.hour ?? 0) * 60 + (c.minute ?? 0))
+                            }), displayedComponents: .hourAndMinute)
+                        }
+                    }
+                }
+            }
+            Section {
+                if bloqueado { Button("Permitir avisos en Ajustes del iPhone") { URL(string: UIApplication.openNotificationSettingsURLString).map { UIApplication.shared.open($0) } } }
+            } footer: { Text("Si ya anotaste el hábito ese día, no te avisa. Creatina y suplementos siguen avisando hasta que marques que sí. Apagar un hábito no borra lo que ya anotaste.") }
+        }
+        .navigationTitle("Hábitos y recordatorios").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func seguir(_ x: Habito, _ si: Bool) {
+        var q = e.registro.apagados ?? []
+        q.removeAll { $0 == x }
+        if !si { q.append(x) }
+        e.registro.apagados = q
+        reprogramar()
+    }
+
+    private func avisar(_ x: Habito, _ m: Int?) {
+        var q = e.registro.recordatorios ?? [:]
+        let nuevo = q[x.rawValue] == nil && m != nil
+        q[x.rawValue] = m
+        e.registro.recordatorios = q
+        guard nuevo, !e.demo else { return reprogramar() }
+        Task {
+            if !(await Avisos.pedir()) { bloqueado = true; e.registro.recordatorios?[x.rawValue] = nil }
+            await Avisos.programar(e.resultado, e.registro)
+        }
+    }
+
+    private func reprogramar() {
+        guard !e.demo else { return }
+        Task { await Avisos.programar(e.resultado, e.registro) }
     }
 }

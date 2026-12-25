@@ -13,7 +13,7 @@ struct RecesoView: View {
             Section {
                 Toggle("Estoy en receso", isOn: Binding(get: { actual != nil }, set: cambiar))
                 if let i = actual, let r = e.registro.recesos?[i] {
-                    TextField("Motivo, si quieres anotarlo", text: $motivo).focused($foco).onSubmit(guardar)
+                    LabeledContent("Motivo") { TextField("Opcional", text: $motivo).multilineTextAlignment(.trailing).focused($foco).onSubmit(guardar) }
                     DatePicker("Desde", selection: fecha(r.desde) { d in editar(i) { $0.desde = d; if let h = $0.hasta, h < d { $0.hasta = d } } }, in: ...Date(), displayedComponents: .date)
                     Toggle("Sé cuándo termina", isOn: Binding(get: { r.hasta != nil }, set: { v in editar(i) { $0.hasta = v ? Cal.sumar(max(e.hoy, r.desde), 14) : nil } }))
                     if let h = r.hasta {

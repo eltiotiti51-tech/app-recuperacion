@@ -26,13 +26,13 @@ struct Avance: Identifiable {
 enum Diario {
     static let minimo = 5
 
-    private static let pruebas: [(String, (Habitos) -> Bool?)] = [
-        ("Alcohol", { $0.alcohol }),
-        ("Salida de noche", { $0.salida }),
-        ("Cafeína, 2 tazas o más", { h in h.cafeina.map { $0 >= 2 } }),
-        ("Pantalla, más de 30 min", { h in h.pantalla.map { $0 > 30 } }),
-        ("Creatina", { $0.creatina }),
-        ("Suplementos", { $0.suplementos })
+    private static let pruebas: [(Habito, String, (Habitos) -> Bool?)] = [
+        (.alcohol, "Alcohol", { $0.alcohol }),
+        (.salida, "Salida de noche", { $0.salida }),
+        (.cafeina, "Cafeína, 2 tazas o más", { h in h.cafeina.map { $0 >= 2 } }),
+        (.pantalla, "Celular en la cama, más de 30 min", { h in h.pantalla.map { $0 > 30 } }),
+        (.creatina, "Creatina", { $0.creatina }),
+        (.suplementos, "Suplementos", { $0.suplementos })
     ]
 
     /// Compara la recuperación del día siguiente, con y sin cada hábito, en 90 días.
@@ -53,7 +53,7 @@ enum Diario {
             guard let n = d.noche, let x = d.recuperacion else { return nil }
             return (n.minutos >= 420, x)
         })
-        for (nombre, f) in pruebas {
+        for (h, nombre, f) in pruebas where reg.seguidos.contains(h) {
             evaluar(nombre, reg.habitos.compactMap { d, h in
                 guard let v = f(h), let x = dias[Cal.sumar(d, 1)]?.recuperacion else { return nil }
                 return (v, x)
@@ -71,10 +71,11 @@ enum Diario {
         let parado = dias.filter { $0 <= hoy }.contains { reg.receso($0) != nil }
         let q = [
             Avance(id: "dormir", nombre: "Dormir 7 h o más", hecho: res.filter { ($0.noche?.minutos ?? 0) >= 420 }.count, meta: reg.metas.dormir, unidad: "noches"),
-            Avance(id: "pantalla", nombre: "Menos de 30 min de pantalla", hecho: hab.filter { $0.pantalla.map { $0 < 30 } ?? false }.count, meta: reg.metas.pantalla, unidad: "noches"),
+            Avance(id: "pantalla", nombre: "Menos de 30 min de celular en la cama", hecho: hab.filter { $0.pantalla.map { $0 < 30 } ?? false }.count, meta: reg.metas.pantalla, unidad: "noches"),
             Avance(id: "entrenar", nombre: "Entrenar", hecho: res.filter { $0.actividades.contains { $0.b - $0.a >= 1200 } }.count, meta: reg.metas.entrenar, unidad: "días"),
             Avance(id: "creatina", nombre: "Tomar creatina", hecho: hab.filter { $0.creatina == true }.count, meta: reg.metas.creatina, unidad: "días")
         ]
-        return parado ? q.filter { $0.id != "entrenar" } : q
+        let sin = Set((reg.apagados ?? []).map(\.rawValue))
+        return q.filter { !(parado && $0.id == "entrenar") && !sin.contains($0.id) }
     }
 }

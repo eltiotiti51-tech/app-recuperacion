@@ -46,9 +46,64 @@ struct Habitos: Codable, Equatable {
     var creatina: Bool?
     var suplementos: Bool?
 
-    var anotados: Int {
-        [alcohol != nil, salida != nil, cafeina != nil, pantalla != nil, creatina != nil, suplementos != nil].filter { $0 }.count
+    func anotado(_ h: Habito) -> Bool {
+        switch h {
+        case .alcohol: return alcohol != nil
+        case .salida: return salida != nil
+        case .cafeina: return cafeina != nil
+        case .pantalla: return pantalla != nil
+        case .creatina: return creatina != nil
+        case .suplementos: return suplementos != nil
+        }
     }
+
+    /// Lo que se toma sigue pendiente hasta que se marca que sí.
+    func falta(_ h: Habito) -> Bool {
+        switch h {
+        case .creatina: return creatina != true
+        case .suplementos: return suplementos != true
+        default: return !anotado(h)
+        }
+    }
+}
+
+enum Habito: String, Codable, CaseIterable, Identifiable {
+    case alcohol, salida, cafeina, pantalla, creatina, suplementos
+    var id: String { rawValue }
+    var nombre: String {
+        switch self {
+        case .alcohol: return "Alcohol"
+        case .salida: return "Salida de noche"
+        case .cafeina: return "Cafeína"
+        case .pantalla: return "Celular en la cama"
+        case .creatina: return "Creatina"
+        case .suplementos: return "Suplementos"
+        }
+    }
+    var detalle: String {
+        switch self {
+        case .alcohol: return "Cualquier cantidad"
+        case .salida: return "Después de las 02:00"
+        case .cafeina: return "Tazas"
+        case .pantalla: return "Minutos antes de dormir"
+        case .creatina: return "Dosis del día"
+        case .suplementos: return "Los de siempre"
+        }
+    }
+    var recordatorio: (titulo: String, texto: String) {
+        switch self {
+        case .alcohol: return ("¿Tomaste alcohol hoy?", "Anótalo en tu diario.")
+        case .salida: return ("¿Saliste anoche?", "Anótalo en el Diario, en el día de ayer.")
+        case .cafeina: return ("¿Cuántas tazas llevas hoy?", "Anota tu cafeína en el diario.")
+        case .pantalla: return ("¿Usaste el celular en la cama anoche?", "Anota los minutos en el Diario, en el día de ayer.")
+        case .creatina: return ("Te falta la creatina", "Tómala y márcala en tu diario.")
+        case .suplementos: return ("Te faltan los suplementos", "Tómalos y márcalos en tu diario.")
+        }
+    }
+    /// Pasa de noche: al día siguiente se anota en el día anterior.
+    var deAnoche: Bool { self == .salida || self == .pantalla }
+    /// Hora que se propone al encender el recordatorio, en minutos.
+    var horaInicial: Int { [.cafeina: 20, .creatina: 13, .suplementos: 13, .salida: 13, .pantalla: 11][self, default: 21] * 60 }
 }
 
 struct Horario: Codable, Equatable { var a: Double; var b: Double }
@@ -90,6 +145,17 @@ struct Registro: Codable {
     var notas: [Nota]?
     /// Si las notas acompañan las preguntas al coach.
     var notasAlCoach: Bool?
+
+    /// Hábitos que la persona no quiere seguir.
+    var apagados: [Habito]?
+    /// Minutos desde la medianoche en que se recuerda cada hábito.
+    var recordatorios: [String: Int]?
+
+    var seguidos: [Habito] { Habito.allCases.filter { !(apagados ?? []).contains($0) } }
+    func anotados(_ d: Dia) -> Int { seguidos.filter { habitos[d]?.anotado($0) ?? false }.count }
+    /// Si a esta altura del día queda algo por anotar.
+    func pendiente(_ d: Dia) -> Bool { seguidos.contains { !(habitos[$0.deAnoche ? Cal.sumar(d, -1) : d]?.anotado($0) ?? false) } }
+    func completo(_ d: Dia) -> Bool { anotados(d) == seguidos.count }
 
     func receso(_ d: Dia) -> Receso? { recesos?.last { $0.incluye(d) } }
 }

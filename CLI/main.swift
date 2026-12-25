@@ -152,7 +152,19 @@ if args.count < 2 || args[1] == "pruebas" {
     ver("avisos sin historia", cu(pl0, "respirar-1") == "20261225 10:00" && cu(pl0, "cargar-0") == "no" && cu(pl0, "cargar-1") == "20261224 23:00" && cu(pl0, "dormir-1") == "no")
     ver("hora de respirar elegida", cu(Plan.crear(res, encendidos: ["respirar"], despertar: 8 * 60 + 30, vence: nil, ahora: ahora), "respirar-1") == "20261225 08:30")
     let tarde = Cal.inicio(hoyDemo) + 20 * 3600
-    ver("diario solo si falta", cu(Plan.crear(res, encendidos: todos, diarioCompleto: true, vence: nil, ahora: tarde), "diario-0") == "no" && cu(Plan.crear(res, encendidos: todos, vence: nil, ahora: tarde), "diario-0") == "20261224 21:30")
+    var rh = r
+    rh.habitos[hoyDemo] = Habitos(alcohol: false, salida: false, cafeina: 1, pantalla: 0, creatina: true)
+    ver("diario solo si falta", cu(Plan.crear(res, rh, encendidos: todos, vence: nil, ahora: tarde), "diario-0") == "20261224 21:30")
+    rh.apagados = [.suplementos]
+    ver("al apagar un hábito el diario queda completo", rh.completo(hoyDemo) && rh.anotados(hoyDemo) == 5 && cu(Plan.crear(res, rh, encendidos: todos, vence: nil, ahora: tarde), "diario-0") == "no"
+        && !Diario.impacto(res, rh).listos.contains { $0.nombre == "Suplementos" } && !Diario.impacto(res, rh).faltan.contains { $0.nombre == "Suplementos" })
+    rh.recordatorios = ["creatina": 20 * 60 + 30, "cafeina": 21 * 60, "suplementos": 21 * 60]
+    func pedir() -> [Plan.Item] { Plan.crear(res, rh, encendidos: [], vence: nil, ahora: tarde) }
+    ver("sin aviso si ya está anotado", cu(pedir(), "habito-creatina-0") == "no" && cu(pedir(), "habito-cafeina-0") == "no" && cu(pedir(), "habito-creatina-1") == "20261225 20:30" && cu(pedir(), "habito-suplementos-1") == "no")
+    rh.habitos[hoyDemo] = Habitos(creatina: false)
+    ver("la creatina avisa hasta marcar que sí", cu(pedir(), "habito-creatina-0") == "20261224 20:30" && cu(pedir(), "habito-cafeina-0") == "20261224 21:00")
+    rh.recordatorios = Dictionary(uniqueKeysWithValues: Habito.allCases.map { ($0.rawValue, 1300) }); rh.apagados = nil
+    ver("avisos bajo el tope de 64", Plan.crear(res, rh, encendidos: todos, vence: ahora + 5 * 86400, ahora: tarde - 72000).count < 64)
     let im = Diario.impacto(res, r)
     for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }
     ver("el alcohol baja la recuperación", (im.listos.first { $0.nombre == "Alcohol" }?.diferencia ?? 0) < -5)
