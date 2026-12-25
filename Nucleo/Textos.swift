@@ -17,6 +17,12 @@ enum Textos {
         return t + (r >= 67 ? "Es un buen día para entrenar." : r >= 34 ? "Entrena normal, sin buscar un máximo." : "Conviene un día suave.")
     }
 
+    /// Explica por qué no hay noche, para saber si faltó el reloj o la sincronización.
+    static func sinNoche(_ d: ResumenDia) -> String {
+        guard let n = d.lecturas, n > 0, let t = d.ultimaLectura else { return "No ha llegado pulso del reloj desde anoche. Si dormiste con él, déjalo cerca del iPhone unos minutos y desliza el Resumen hacia abajo." }
+        return "Llegaron \(n) lecturas de pulso, la última a las \(F.hora(t)), pero no alcanza para reconocer la noche. Si recién despertaste, actualiza en unos 10 minutos."
+    }
+
     /// Saludo del círculo, comparado con ayer.
     static func saludo(_ v: Double, ayer: Double?) -> String {
         let s = v >= 85 ? "¡Felicidades! Amaneciste con la batería casi llena" : v >= 67 ? "¡Bien! Amaneciste recuperado" : v >= 34 ? "Amaneciste a media batería" : "Hoy toca recargar"

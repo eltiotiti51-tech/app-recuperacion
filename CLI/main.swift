@@ -70,6 +70,17 @@ if args.count < 2 || args[1] == "pruebas" {
     let rec = res.dias.compactMap(\.recuperacion)
     ver("recuperación casi todos los días", rec.count > 110, "\(rec.count)")
     ver("recuperación centrada", (45...80).contains(Est.mediana(rec)), F.n(Est.mediana(rec)))
+    // Primera noche: solo hay pulso desde poco antes de dormir hasta poco después de despertar.
+    var hechas = 0, bien = 0
+    for x in res.dias.suffix(40) {
+        guard let n = x.noche, n.origen == .detectado else { continue }
+        var q = Datos()
+        q.pulso = d.pulso.filter { $0.t > n.a - 1800 && $0.t < n.b + 1200 }
+        q.pasos = d.pasos.filter { $0.b > n.a - 1800 && $0.a < n.b + 1200 }
+        hechas += 1
+        if let h = DetectorSueno.detectar(x.dia, q, hasta: n.b + 1200), abs(h.a - n.a) <= 3600, abs(h.b - n.b) <= 3600 { bien += 1 }
+    }
+    ver("primera noche sin semana previa", hechas > 10 && bien * 10 >= hechas * 8, "\(bien) de \(hechas)")
     let im = Diario.impacto(res, r)
     for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }
     ver("el alcohol baja la recuperación", (im.listos.first { $0.nombre == "Alcohol" }?.diferencia ?? 0) < -5)

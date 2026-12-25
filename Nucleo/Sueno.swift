@@ -36,7 +36,10 @@ enum DetectorSueno {
         }
         let bajo = Est.percentil(validos, 0.05)
         var alto = Est.percentil(validos, 0.6)
-        if aj.contexto > 0, let ref = comparar.last, comparar.count > validos.count { alto = max(alto, min(ref, bajo + 22)) }
+        if aj.contexto > 0, comparar.count > validos.count { alto = max(alto, min(comparar.last!, bajo + 22)) }
+        // Sin una semana previa (primera noche, o días sin usar el reloj) casi todo el pulso es de la noche:
+        // se usa la diferencia típica con el día. Sin esto se perdían 9 de cada 10 noches.
+        else if aj.contexto > 0 { alto = max(alto, bajo + 25) }
         let limite = bajo + aj.k * (alto - bajo)
 
         var quieto = [Bool](repeating: false, count: n)

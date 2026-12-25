@@ -120,7 +120,12 @@ struct Motor {
             var r = ResumenDia(dia: d)
             r.noche = DetectorSueno.noche(d, datos, registro, hasta: ahora)
             // La noche no cuenta hasta que lleva un rato despierto.
-            if let n = r.noche, d == hoy, n.origen == .detectado, ahora - n.b < 1200 { r.noche = nil }
+            if let n = r.noche, d == hoy, n.origen == .detectado, ahora - n.b < 600 { r.noche = nil }
+            if d == hoy, r.noche == nil {
+                let p = datos.pulso.corte(Cal.inicio(d) - 3 * 3600, ahora) { $0.t }
+                r.lecturas = p.count
+                r.ultimaLectura = p.last?.t
+            }
             let a = Cal.inicio(d), b = min(ahora, Cal.inicio(Cal.sumar(d, 1)))
             let act = actividades(d, maximo)
             r.actividades = act.lista

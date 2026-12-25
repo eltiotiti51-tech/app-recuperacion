@@ -140,6 +140,9 @@ struct ResumenDia: Codable, Identifiable {
     var deuda: Double?
     var nochesDeuda = 0
     var saldo: Double?
+    /// Pulso recibido desde las 21:00, solo cuando hoy no se encontró la noche.
+    var lecturas: Int?
+    var ultimaLectura: Double?
     var meta: Rango?
 
     var ultimoEstres: PuntoEstres? { estres.last { $0.valor != nil } }

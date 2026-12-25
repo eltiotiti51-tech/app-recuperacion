@@ -86,7 +86,7 @@ struct SuenoView: View {
 
     private func sinNoche(_ d: ResumenDia) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Vacio(icono: "moon.zzz", t: "No hay sueño registrado", d: "Duerme con el reloj puesto. Si dormiste sin él, puedes anotar el horario y ajustarlo.", c: .sue)
+            Vacio(icono: "moon.zzz", t: "No hay sueño registrado", d: Textos.sinNoche(d) + " También puedes anotar el horario a mano.", c: .sue)
             Button("Anotar la noche a mano") {
                 let t = Cal.inicio(d.dia)
                 cambiar(d.dia, Horario(a: t + 2 * 3600, b: t + 10 * 3600))
