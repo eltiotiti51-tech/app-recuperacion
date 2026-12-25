@@ -98,6 +98,7 @@ if args.count < 2 || args[1] == "pruebas" {
         let ini = Cal.inicio(x.dia)
         p.pulso = p.pulso.filter { $0.t < ini - 6 * 3600 } + stride(from: ini - 6 * 3600, to: ini + 14 * 3600, by: 300).enumerated().map { Muestra(t: $1, v: $0 % 2 == 0 ? 75 : 115) }
         p.hrv.removeAll { $0.t > ini && $0.t < ini + 14 * 3600 }
+        p.pasos += stride(from: ini - 6 * 3600, to: ini + 14 * 3600, by: 600).map { Tramo(a: $0, b: $0 + 500, v: 200) }
         for h in [2.0, 3, 4, 5.2, 7, 10.2] { p.hrv.append(LecturaHRV(t: ini + h * 3600, sdnn: v, rmssd: v)) }
         p.ordenar()
         let y = Motor(datos: p, registro: r, sesiones: s, ahora: ahora).calcular().dias.first { $0.dia == x.dia }!
