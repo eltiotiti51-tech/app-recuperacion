@@ -12,6 +12,7 @@ struct Motor {
     /// Menos días que esto y el puntaje se marca como "calibrando".
     static let diasCalibrar = 14
     static let mananasMinimas = 7
+    static let diasEstres = 7
     static let diasMinimos = 5
 
     private var hoy: Dia { Cal.dia(ahora) }
@@ -93,7 +94,12 @@ struct Motor {
 
     /// Últimos valores anteriores a `d`: los de 150 días y, si son muy pocos, los más antiguos.
     private func base(_ serie: [(d: Dia, v: Double)], antesDe d: Dia, piso: Double) -> Base? {
-        let previos = serie.filter { $0.d < d }
+        var previos = serie.filter { $0.d < d }
+        // Al volver de un receso, el cuerpo en pausa no es la medida de lo normal.
+        if registro.receso(d) == nil {
+            let activos = previos.filter { registro.receso($0.d) == nil }
+            if activos.count >= Motor.diasMinimos { previos = activos }
+        }
         let limite = Cal.sumar(d, -150)
         var q = previos.filter { $0.d >= limite }.suffix(45).map(\.v)
         let recientes = q.count
@@ -119,6 +125,7 @@ struct Motor {
         // 1. Noches y actividad de cada día
         for d in lista {
             var r = ResumenDia(dia: d)
+            r.receso = registro.receso(d)?.motivo
             r.noche = DetectorSueno.noche(d, datos, registro, hasta: ahora)
             // La noche no cuenta hasta que lleva un rato despierto.
             if let n = r.noche, d == hoy, n.origen == .detectado, ahora - n.b < 600 { r.noche = nil }
@@ -294,7 +301,7 @@ struct Motor {
                 let rec = (100 * Est.normal((z * 1.3).entre(-1.8, 1.8) + 0.25)).entre(1, 99)
                 r.recuperacion = rec
                 let c = 4 + 0.11 * rec
-                r.meta = Rango(bajo: (c - 1.5).rounded(), alto: (c + 1.5).rounded())
+                if r.receso == nil { r.meta = Rango(bajo: (c - 1.5).rounded(), alto: (c + 1.5).rounded()) }
             }
             dias[d] = r
         }
@@ -383,6 +390,7 @@ struct Motor {
             }
             guard n >= 3 else { continue }
             dias[d]!.estresBase = true
+            dias[d]!.estresDias = n
             let m = Est.mediana(q)
             let s = max(5, 1.4826 * Est.mediana(q.map { abs($0 - m) }))
             let bh = base(diaria, antesDe: d, piso: 0.15)
@@ -394,6 +402,8 @@ struct Motor {
                 if let bh, !h.isEmpty { z -= 0.35 * ((log(Est.media(h)) - bh.media) / bh.desv).entre(-2, 2) }
                 dias[d]!.estres[i].valor = 3 * Est.normal(0.75 * z - 0.45)
             }
+            let v = dias[d]!.estres.compactMap(\.valor)
+            if !v.isEmpty { dias[d]!.estresMedio = Est.media(v) }
         }
     }
 

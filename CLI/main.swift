@@ -122,6 +122,26 @@ if args.count < 2 || args[1] == "pruebas" {
             "rec \(F.n(y.recuperacion ?? 0)) días \(y.diasBase). \(Textos.respiro(y) ?? "sin Respirar"). \(Textos.recuperacion(y))")
     }
     ver("primera noche sin semana previa", hechas > 10 && bien * 10 >= hechas * 8, "\(bien) de \(hechas)")
+    // Receso: sin meta ni consejos de entrenar, y al volver se compara con los días activos.
+    let hoyDemo = Cal.dia(ahora)
+    var rr = r
+    rr.recesos = [Receso(desde: Cal.sumar(hoyDemo, -12), hasta: nil, motivo: "lesión")]
+    rr.notas = [Nota(dia: hoyDemo, texto: "Trabajo de noche los jueves")]
+    let enPausa = Motor(datos: d, registro: rr, sesiones: s, ahora: ahora).calcular()
+    let hh = enPausa.hoy!, tx = Textos.contexto(enPausa, rr, s)
+    ver("receso sin meta ni entrenar", hh.meta == nil && hh.receso == "lesión" && !Textos.recuperacion(hh).contains("entren") && !Textos.esfuerzo(hh).contains("faltan") && !Diario.semana(enPausa, rr, hoyDemo).contains { $0.id == "entrenar" }, Textos.recuperacion(hh))
+    ver("el coach sabe del receso y las notas", tx.contains("Receso deportivo: lesión, día 13") && tx.contains("jueves"), tx.split(separator: "\n").dropFirst(2).prefix(3).joined(separator: " | "))
+    rr.notasAlCoach = false
+    ver("las notas se pueden dejar fuera", !Textos.contexto(enPausa, rr, s).contains("jueves"))
+    rr.recesos = [Receso(desde: Cal.sumar(hoyDemo, -40), hasta: Cal.sumar(hoyDemo, -1), motivo: "")]
+    var dd = d
+    let corte = Cal.inicio(Cal.sumar(hoyDemo, -40)), hoy0 = Cal.inicio(hoyDemo)
+    for i in dd.hrv.indices where dd.hrv[i].t > corte && dd.hrv[i].t < hoy0 { dd.hrv[i].rmssd! *= 0.6; dd.hrv[i].sdnn *= 0.6 }
+    let con = Motor(datos: dd, registro: rr, sesiones: s, ahora: ahora).calcular().hoy!, sin = Motor(datos: dd, registro: r, sesiones: s, ahora: ahora).calcular().hoy!
+    ver("al volver se compara con los días activos", con.hrv!.rango!.bajo > sin.hrv!.rango!.bajo * 1.15 && con.meta != nil, "\(F.n(con.hrv!.rango!.bajo)) contra \(F.n(sin.hrv!.rango!.bajo))")
+    let viejo = Data(#"{"habitos":[],"horarios":[],"siestas":[],"metas":{"dormir":5,"pantalla":4,"entrenar":4,"creatina":7},"mancuernas":{}}"#.utf8)
+    ver("lee el diario de la versión anterior", (try? JSONDecoder().decode(Registro.self, from: viejo)) != nil)
+    ver("estrés de la semana", res.dias.suffix(6).allSatisfy { $0.estresMedio != nil }, res.dias.suffix(7).map { F.n($0.estresMedio ?? -1, 1) }.joined(separator: " "))
     let im = Diario.impacto(res, r)
     for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }
     ver("el alcohol baja la recuperación", (im.listos.first { $0.nombre == "Alcohol" }?.diferencia ?? 0) < -5)

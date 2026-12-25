@@ -60,6 +60,22 @@ struct Metas: Codable, Equatable {
     var creatina = 7
 }
 
+/// Tiempo sin entrenar, por ejemplo por una lesión.
+struct Receso: Codable, Equatable {
+    var desde: Dia
+    /// Último día del receso; nil mientras no se sepa.
+    var hasta: Dia?
+    var motivo = ""
+    func incluye(_ d: Dia) -> Bool { d >= desde && hasta.map { d <= $0 } ?? true }
+}
+
+/// Algo que la persona quiere que la app sepa de ella.
+struct Nota: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var dia: Dia
+    var texto: String
+}
+
 struct Registro: Codable {
     var habitos: [Dia: Habitos] = [:]
     var horarios: [Dia: Horario] = [:]
@@ -69,6 +85,13 @@ struct Registro: Codable {
     var pulsoMaximo: Int?
     /// Sesiones donde se confirmó si el peso anotado era de una sola mancuerna.
     var mancuernas: [String: Bool] = [:]
+    // Opcionales, para seguir leyendo los archivos y respaldos anteriores.
+    var recesos: [Receso]?
+    var notas: [Nota]?
+    /// Si las notas acompañan las preguntas al coach.
+    var notasAlCoach: Bool?
+
+    func receso(_ d: Dia) -> Receso? { recesos?.last { $0.incluye(d) } }
 }
 
 // MARK: Resultados
@@ -146,6 +169,11 @@ struct ResumenDia: Codable, Identifiable {
     var actividades: [Actividad] = []
     var estres: [PuntoEstres] = []
     var estresBase = false
+    /// Días de pulso en reposo con que se comparó el estrés.
+    var estresDias: Int?
+    var estresMedio: Double?
+    /// Motivo del receso deportivo; vacío si no se anotó, nil si no hay receso.
+    var receso: String?
     var deuda: Double?
     var nochesDeuda = 0
     var saldo: Double?
@@ -154,6 +182,7 @@ struct ResumenDia: Codable, Identifiable {
     var ultimaLectura: Double?
     var meta: Rango?
 
+    var estresProvisorio: Bool { estresBase && (estresDias ?? 0) < Motor.diasEstres }
     var ultimoEstres: PuntoEstres? { estres.last { $0.valor != nil } }
 }
 

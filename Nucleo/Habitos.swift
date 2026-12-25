@@ -67,11 +67,14 @@ enum Diario {
         let dias = (0..<7).map { Cal.sumar(lunes, $0) }
         let res = r.dias.filter { dias.contains($0.dia) }
         let hab = dias.compactMap { reg.habitos[$0] }
-        return [
+        // En receso no se pide entrenar.
+        let parado = dias.filter { $0 <= hoy }.contains { reg.receso($0) != nil }
+        let q = [
             Avance(id: "dormir", nombre: "Dormir 7 h o más", hecho: res.filter { ($0.noche?.minutos ?? 0) >= 420 }.count, meta: reg.metas.dormir, unidad: "noches"),
             Avance(id: "pantalla", nombre: "Menos de 30 min de pantalla", hecho: hab.filter { $0.pantalla.map { $0 < 30 } ?? false }.count, meta: reg.metas.pantalla, unidad: "noches"),
             Avance(id: "entrenar", nombre: "Entrenar", hecho: res.filter { $0.actividades.contains { $0.b - $0.a >= 1200 } }.count, meta: reg.metas.entrenar, unidad: "días"),
             Avance(id: "creatina", nombre: "Tomar creatina", hecho: hab.filter { $0.creatina == true }.count, meta: reg.metas.creatina, unidad: "días")
         ]
+        return parado ? q.filter { $0.id != "entrenar" } : q
     }
 }
