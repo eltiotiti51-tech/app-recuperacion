@@ -2,14 +2,15 @@ import SwiftUI
 
 struct EdadView: View {
     @EnvironmentObject var e: Estado
+    @AppStorage("vistaEdad") private var vista = Parte.edad.inicial
     var body: some View {
         Pantalla(t: "Edad corporal", sub: "Con tus últimos 6 meses") {
             if let x = e.resultado?.edad {
                 VStack(alignment: .leading, spacing: 12) {
-                    Portada(v: F.n(x.estimada, 1), u: "años", palabra: "", c: .edad)
+                    if vista == .circulo { circulo(x) } else { Portada(v: F.n(x.estimada, 1), u: "años", palabra: "", c: .edad) }
                     let d = x.estimada - x.real
                     Text(abs(d) < 0.1 ? "Igual que tu edad real." : "\(F.n(abs(d), 1)) años \(d < 0 ? "menos" : "más") que tu edad real, \(F.n(floor(x.real))).").font(.callout)
-                    escala(x).frame(height: 58)
+                    if vista == .linea { escala(x).frame(height: 58) }
                     Text("La franja es el margen de error: unos 3 años hacia cada lado.").nota()
                 }
                 .tarjeta()
@@ -50,6 +51,21 @@ struct EdadView: View {
             }
             Text("Es una estimación propia para ver tendencias, no una medida médica.").nota().padding(.horizontal, 4)
         }
+    }
+
+    private func circulo(_ x: EdadCorporal) -> some View {
+        let lo = floor(min(x.real, x.estimada) - 5), hi = ceil(max(x.real, x.estimada) + 5)
+        func p(_ a: Double) -> Double { (a - lo) / (hi - lo) }
+        return VStack(spacing: 12) {
+            VStack(spacing: 0) {
+                Aro(p(x.estimada), lado: 232, banda: p(x.estimada - 3)...p(x.estimada + 3), marca: p(x.real), colorMarca: .primary, giro: 250, color: { _ in .edad }) {
+                    Centro(F.n(x.estimada, 1), "", "años", t: 60)
+                }
+                HStack { Text(F.n(lo)); Spacer(); Text(F.n(hi)) }.font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundColor(.sub).frame(width: 176).accessibilityHidden(true)
+            }
+            Leyenda("Tu edad real: \(F.n(floor(x.real)))", .primary)
+        }
+        .frame(maxWidth: .infinity).padding(.top, 4)
     }
 
     private func escala(_ x: EdadCorporal) -> some View {

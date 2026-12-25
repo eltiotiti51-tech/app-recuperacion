@@ -149,9 +149,10 @@ struct Resultado: Codable {
     var calculado: Double = 0
     var pulsoMaximo: Double = 190
     var ayer: Double? { dias.dropLast().last?.recuperacion }
-    /// Promedio de los últimos 30 días con recuperación, sin contar hoy.
-    var promedio: Double? {
-        let v = dias.dropLast().compactMap(\.recuperacion).suffix(30)
+    var promedio: Double? { media { $0.recuperacion } }
+    /// Promedio de los últimos 30 días con dato, sin contar hoy.
+    func media(_ f: (ResumenDia) -> Double?) -> Double? {
+        let v = dias.dropLast().compactMap(f).suffix(30)
         return v.count < 5 ? nil : v.reduce(0, +) / Double(v.count)
     }
     var dias: [ResumenDia] = []

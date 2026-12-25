@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SuenoView: View {
     @EnvironmentObject var e: Estado
+    @AppStorage("vistaSueno") private var vista = Parte.sueno.inicial
     @State private var abierto = false
 
     var body: some View {
@@ -25,7 +26,16 @@ struct SuenoView: View {
 
     private func noche(_ n: Noche, _ d: ResumenDia) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Portada(v: F.n(n.puntaje), u: "de 100", palabra: F.duracion(n.minutos), c: .sue)
+            if vista == .circulo {
+                let m = e.resultado?.media { $0.noche?.puntaje }
+                VStack(spacing: 14) {
+                    Aro(n.puntaje / 100, lado: 220, marca: m.map { $0 / 100 }, color: { _ in .sue }) { Centro(F.n(n.puntaje), "", F.duracion(n.minutos), t: 64) }
+                    if let m { Leyenda("Tu promedio de 30 días: \(F.n(m)) de 100", .coach) }
+                }
+                .frame(maxWidth: .infinity).padding(.top, 4)
+            } else {
+                Portada(v: F.n(n.puntaje), u: "de 100", palabra: F.duracion(n.minutos), c: .sue)
+            }
             Tira(n: n).frame(height: 44)
             HStack {
                 Text(F.hora(n.a))

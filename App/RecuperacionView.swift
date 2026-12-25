@@ -2,30 +2,26 @@ import SwiftUI
 
 struct RecuperacionView: View {
     @EnvironmentObject var e: Estado
-    @AppStorage("estiloRecuperacion") private var estilo = EstiloRecuperacion.circulo
+    @AppStorage("vistaRecuperacion") private var vista = Parte.recuperacion.inicial
     var body: some View {
         Pantalla(t: "Recuperación", sub: e.dia?.horaHRV.map { "Hoy, con tu lectura de las \(F.hora($0))" } ?? "Hoy") {
             if let r = e.resultado, let d = e.dia {
                 if let v = d.recuperacion {
                     VStack(alignment: .leading, spacing: 12) {
-                        if estilo == .circulo {
+                        if vista == .circulo {
                             VStack(spacing: 14) {
-                                Circulo(v: v, promedio: r.promedio, c: .recuperacion(v), lado: 216)
-                                Text(Textos.saludo(v, ayer: r.ayer)).font(.headline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                                HStack(alignment: .top) {
-                                    Dato(n: "Ayer", v: r.ayer.map { F.n($0) } ?? "--", u: "%")
-                                    Dato(n: "Promedio", v: r.promedio.map { F.n($0) } ?? "--", u: "%")
-                                    Dato(n: "Meta de esfuerzo", v: d.meta.map { "\(F.n($0.bajo)) a \(F.n($0.alto))" } ?? "--", u: "")
+                                Aro(v / 100, lado: 232, marca: r.promedio.map { $0 / 100 }, color: { _ in .recuperacion(v) }) {
+                                    Centro(F.n(v), "%", Textos.nivel(recuperacion: v), t: 64, c: .recuperacion(v))
                                 }
-                                Raya()
+                                if let m = r.promedio { Leyenda("Tu promedio de 30 días: \(F.n(m)) %", .coach) }
+                                Text(Textos.saludo(v, ayer: r.ayer)).font(.headline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             }
-                            .frame(maxWidth: .infinity).padding(.top, 6)
+                            .frame(maxWidth: .infinity).padding(.top, 4)
                         } else {
                             Portada(v: F.n(v), u: "%", palabra: Textos.nivel(recuperacion: v), c: .recuperacion(v))
                             Regla(pos: v, c: .recuperacion(v), bajo: r.rangoRecuperacion?.bajo, alto: r.rangoRecuperacion?.alto)
                         }
                         Text(Textos.recuperacion(d)).font(.callout)
-                        if estilo == .circulo, r.promedio != nil { Text("La marca en el círculo es tu promedio de los últimos 30 días.").nota() }
                         if d.calibrando { Calibrando(dias: d.diasBase) }
                     }
                     .tarjeta()

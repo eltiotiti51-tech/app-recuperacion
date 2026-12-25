@@ -16,7 +16,7 @@ struct RecuperacionApp: App {
     }
 }
 
-enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, mancuernas }
+enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas }
 
 struct Raiz: View {
     @EnvironmentObject var e: Estado
@@ -52,6 +52,7 @@ struct Raiz: View {
                     case .estres: EstresView()
                     case .edad: EdadView()
                     case .ajustes: AjustesView()
+                    case .vistas: VistasView()
                     case .mancuernas: MancuernasView()
                     }
                 }

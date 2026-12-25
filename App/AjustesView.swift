@@ -4,8 +4,6 @@ import UniformTypeIdentifiers
 struct AjustesView: View {
     @EnvironmentObject var e: Estado
     @AppStorage("modelo") private var modelo = Gemini.modeloInicial
-    @AppStorage("estiloRecuperacion") private var estiloRecuperacion = EstiloRecuperacion.circulo
-    @AppStorage("estiloEstres") private var estiloEstres = EstiloEstres.barras
     @State private var clave = Llavero.gemini != nil
     @State private var csv = false
     @State private var respaldo = false
@@ -13,10 +11,7 @@ struct AjustesView: View {
 
     var body: some View {
         Form {
-            Section("Apariencia") {
-                Picker("Recuperación", selection: $estiloRecuperacion) { ForEach(EstiloRecuperacion.allCases, id: \.self) { Text($0.nombre).tag($0) } }
-                Picker("Estrés", selection: $estiloEstres) { ForEach(EstiloEstres.allCases, id: \.self) { Text($0.nombre).tag($0) } }
-            }
+            Section { NavigationLink("Cómo se ven tus datos", value: Ruta.vistas) }
             Section("Tus datos") {
                 DatePicker("Fecha de nacimiento", selection: Binding(
                     get: { Date(timeIntervalSince1970: e.registro.nacimiento ?? Date().timeIntervalSince1970 - 25 * 31556952) },

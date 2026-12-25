@@ -3,8 +3,10 @@ import SwiftUI
 struct ResumenView: View {
     @EnvironmentObject var e: Estado
     var irA: (Int) -> Void
-    @AppStorage("estiloRecuperacion") private var estilo = EstiloRecuperacion.circulo
-    @AppStorage("estiloEstres") private var estiloEstres = EstiloEstres.barras
+    @AppStorage("vistaRecuperacion") private var verRecuperacion = Parte.recuperacion.inicial
+    @AppStorage("vistaSueno") private var verSueno = Parte.sueno.inicial
+    @AppStorage("vistaEsfuerzo") private var verEsfuerzo = Parte.esfuerzo.inicial
+    @AppStorage("vistaEstres") private var verEstres = Parte.estres.inicial
 
     var body: some View {
         Pantalla(t: "Resumen", sub: F.largo(e.hoy)) {
@@ -37,7 +39,8 @@ struct ResumenView: View {
         NavigationLink(value: Ruta.recuperacion) {
             VStack(alignment: .leading, spacing: 12) {
                 Cabecera(icono: "heart.fill", t: "Recuperación", c: .rec, extra: d.horaHRV.map(F.hora) ?? "")
-                if estilo == .circulo { circulo(r, d) } else { HStack(alignment: .bottom) {
+                if verRecuperacion == .circulo, let v = d.recuperacion { circulo(v, r, d) } else {
+                HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 3) {
                         if let v = d.recuperacion {
                             Numero(F.n(v), "%", 62)
@@ -51,16 +54,18 @@ struct ResumenView: View {
                     Spacer(minLength: 8)
                     Semana(dias: Array(r.dias.suffix(7)), alto: 80) { x in x.recuperacion.map { ($0 / 100, .recuperacion($0)) } }
                         .frame(width: 154)
-                } }
+                }
+                }
                 if let v = d.recuperacion {
-                    if estilo == .barras { Regla(pos: v, c: .recuperacion(v), bajo: r.rangoRecuperacion?.bajo, alto: r.rangoRecuperacion?.alto)
+                    if verRecuperacion == .linea { Regla(pos: v, c: .recuperacion(v), bajo: r.rangoRecuperacion?.bajo, alto: r.rangoRecuperacion?.alto) }
                     HStack {
-                        if let g = r.rangoRecuperacion { Text("Habitual: \(F.n(g.bajo)) a \(F.n(g.alto))") }
+                        if verRecuperacion == .circulo { if let m = r.promedio { Leyenda("Promedio: \(F.n(m)) %", .coach) } }
+                        else if let g = r.rangoRecuperacion { Text("Habitual: \(F.n(g.bajo)) a \(F.n(g.alto))") }
                         Spacer()
                         if let m = d.meta { Text("Meta de esfuerzo: \(F.n(m.bajo)) a \(F.n(m.alto))") }
                     }
-                    .nota() }
-                    Text(estilo == .circulo ? Textos.saludo(v, ayer: r.ayer) : Textos.recuperacion(d)).font(.callout).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                    .nota()
+                    Text(Textos.recuperacion(d)).font(.callout).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                     if d.calibrando { Calibrando(dias: d.diasBase) }
                 } else {
                     Text("Duerme con el reloj puesto y, al despertar, abre Respirar en el Watch durante 1 minuto.").font(.callout).foregroundColor(.sub)
@@ -69,30 +74,27 @@ struct ResumenView: View {
             }
             .tarjeta()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).contextMenu { MenuVista(p: .recuperacion, v: $verRecuperacion) }
     }
 
-    private func circulo(_ r: Resultado, _ d: ResumenDia) -> some View {
-        HStack(spacing: 20) {
-            Circulo(v: d.recuperacion, promedio: d.recuperacion == nil ? nil : r.promedio, c: d.recuperacion.map { Color.recuperacion($0) } ?? Color.sub, lado: 138)
-            VStack(alignment: .leading, spacing: 9) {
-                Text(d.recuperacion.map { Textos.nivel(recuperacion: $0) } ?? "Falta la noche").font(.title3.weight(.semibold))
-                    .foregroundColor(d.recuperacion.map { Color.recuperacion($0) } ?? Color.sub)
-                Dato(n: "Ayer", v: r.ayer.map { F.n($0) } ?? "--", u: "%", junto: true)
-                Raya()
-                Dato(n: "Promedio", v: r.promedio.map { F.n($0) } ?? "--", u: "%", junto: true)
-                Raya()
-                Dato(n: "Meta", v: d.meta.map { "\(F.n($0.bajo)) a \(F.n($0.alto))" } ?? "--", u: "", junto: true)
+    private func circulo(_ v: Double, _ r: Resultado, _ d: ResumenDia) -> some View {
+        HStack(spacing: 16) {
+            Aro(v / 100, lado: 142, marca: r.promedio.map { $0 / 100 }, color: { _ in .recuperacion(v) }) {
+                Centro(F.n(v), "%", Textos.nivel(recuperacion: v), t: 38, c: .recuperacion(v))
             }
+            Semana(dias: Array(r.dias.suffix(7)), alto: 84) { x in x.recuperacion.map { ($0 / 100, .recuperacion($0)) } }
         }
-        .padding(.vertical, 2)
     }
 
     private func sueno(_ d: ResumenDia) -> some View {
         NavigationLink(value: Ruta.sueno) {
             VStack(alignment: .leading, spacing: 12) {
                 Cabecera(icono: "moon.fill", t: "Sueño", c: .sue)
-                if let n = d.noche {
+                if verSueno == .circulo, let n = d.noche {
+                    Aro(n.puntaje / 100, lado: 112, color: { _ in .sue }) { Centro(F.n(n.puntaje), "", "de 100", t: 32) }.frame(maxWidth: .infinity)
+                    Tiempo(m: n.minutos, t: 22)
+                    Text("\(F.n(n.suficiencia * 100)) % de lo necesario\nDeuda: \(F.duracion(d.deuda ?? 0))").nota()
+                } else if let n = d.noche {
                     Tira(n: n).frame(height: 28)
                     Tiempo(m: n.minutos, t: 28)
                     Text("\(F.n(n.suficiencia * 100)) % de lo necesario\nDeuda: \(F.duracion(d.deuda ?? 0))").nota()
@@ -104,21 +106,26 @@ struct ResumenView: View {
             }
             .frame(maxHeight: .infinity).tarjeta()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).contextMenu { MenuVista(p: .sueno, v: $verSueno) }
     }
 
     private func esfuerzo(_ d: ResumenDia) -> some View {
         NavigationLink(value: Ruta.esfuerzo) {
             VStack(alignment: .leading, spacing: 12) {
                 Cabecera(icono: "bolt.fill", t: "Esfuerzo", c: .esf)
+                if verEsfuerzo == .circulo {
+                    Aro(d.esfuerzo.map { $0 / 21 }, lado: 112, banda: d.meta.map { $0.bajo / 21...max($0.bajo, $0.alto) / 21 }, color: { _ in .esf }) { Centro(d.esfuerzo.map { F.n($0, 1) } ?? "--", "", "de 21", t: 32) }.frame(maxWidth: .infinity)
+                    if let v = d.esfuerzo { Numero(Textos.nivel(esfuerzo: v), "", 22) }
+                } else {
                 Regla(pos: (d.esfuerzo ?? 0) / 21 * 100, c: .esf, bajo: d.meta.map { $0.bajo / 21 * 100 }, alto: d.meta.map { $0.alto / 21 * 100 }, marcas: 25, h: 28)
                 Numero(d.esfuerzo.map { F.n($0, 1) } ?? "--", "de 21", 28)
+                }
                 Text(meta(d)).nota()
                 Spacer(minLength: 0)
             }
             .frame(maxHeight: .infinity).tarjeta()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).contextMenu { MenuVista(p: .esfuerzo, v: $verEsfuerzo) }
     }
 
     private func meta(_ d: ResumenDia) -> String {
@@ -132,15 +139,16 @@ struct ResumenView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Cabecera(icono: "waveform.path", t: "Estrés", c: .ten, extra: d.ultimoEstres.map { F.hora($0.t) } ?? "")
                 HStack(alignment: .bottom, spacing: 12) {
-                    if let u = d.ultimoEstres?.valor { Numero(F.n(u, 1), Textos.nivel(estres: u).lowercased(), 32) } else { Numero("--", "", 32, .sub) }
+                    if verEstres == .circulo { Velocimetro(v: d.ultimoEstres?.valor, lado: 122) }
+                    else if let u = d.ultimoEstres?.valor { Numero(F.n(u, 1), Textos.nivel(estres: u).lowercased(), 32) } else { Numero("--", "", 32, .sub) }
                     Spacer()
-                    Group { if estiloEstres == .curva { EstresCurva(p: d.estres, chico: true) } else { EstresMini(p: d.estres) } }.frame(width: 196, height: 66)
+                    EstresMini(p: d.estres).frame(width: verEstres == .circulo ? 178 : 196, height: verEstres == .circulo ? 78 : 66)
                 }
                 if !d.estresBase { Text("Calibrando: necesita unos días con el reloj puesto.").nota() }
             }
             .tarjeta()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).contextMenu { MenuVista(p: .estres, v: $verEstres) }
     }
 
     private func paraHoy(_ r: Resultado, _ d: ResumenDia) -> some View {

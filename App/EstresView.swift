@@ -2,19 +2,18 @@ import SwiftUI
 
 struct EstresView: View {
     @EnvironmentObject var e: Estado
-    @AppStorage("estiloEstres") private var estilo = EstiloEstres.barras
+    @AppStorage("vistaEstres") private var vista = Parte.estres.inicial
     var body: some View {
         Pantalla(t: "Estrés", sub: e.dia?.ultimoEstres.map { "Hoy, última lectura \(F.hora($0.t))" } ?? "Hoy") {
             if let d = e.dia {
                 VStack(alignment: .leading, spacing: 12) {
                     let v = d.ultimoEstres?.valor
-                    Portada(v: v.map { F.n($0, 1) } ?? "--", u: "de 3", palabra: v.map { Textos.nivel(estres: $0) } ?? "", c: estilo == .curva ? .estres(v ?? 0) : .ten)
-                    if estilo == .curva {
-                        EstresCurva(p: d.estres).frame(height: 214)
-                        HStack(spacing: 7) { Capsule().fill(Color.esf).frame(width: 18, height: 6); Text("En movimiento").nota() }
+                    if vista == .circulo {
+                        Velocimetro(v: v, lado: 236).frame(maxWidth: .infinity).padding(.top, 4)
                     } else {
-                        EstresDia(p: d.estres).frame(height: 180)
+                        Portada(v: v.map { F.n($0, 1) } ?? "--", u: "de 3", palabra: v.map { Textos.nivel(estres: $0) } ?? "", c: .ten)
                     }
+                    EstresDia(p: d.estres).frame(height: 180)
                     Text(Textos.estres(d)).font(.callout)
                 }
                 .tarjeta()

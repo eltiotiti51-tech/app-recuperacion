@@ -2,6 +2,7 @@ import SwiftUI
 
 struct EsfuerzoView: View {
     @EnvironmentObject var e: Estado
+    @AppStorage("vistaEsfuerzo") private var vista = Parte.esfuerzo.inicial
     private let zonas: [(String, Color)] = [("Muy ligero", Color(claro: 0x0B7285, oscuro: 0x40C8E0)), ("Ligero", Color(claro: 0x1A7F37, oscuro: 0x30D158)),
                                             ("Moderado", Color(claro: 0xC79200, oscuro: 0xFFD60A)), ("Duro", Color(claro: 0xD96A00, oscuro: 0xFF9F0A)), ("Máximo", Color(claro: 0xD12C24, oscuro: 0xFF453A))]
 
@@ -9,8 +10,18 @@ struct EsfuerzoView: View {
         Pantalla(t: "Esfuerzo", sub: e.resultado.map { "Hoy hasta las \(F.hora($0.calculado))" } ?? "Hoy") {
             if let r = e.resultado, let d = e.dia {
                 VStack(alignment: .leading, spacing: 12) {
-                    Portada(v: d.esfuerzo.map { F.n($0, 1) } ?? "--", u: "de 21", palabra: d.esfuerzo.map { Textos.nivel(esfuerzo: $0) } ?? "", c: .esf)
-                    Regla(pos: (d.esfuerzo ?? 0) / 21 * 100, c: .esf, bajo: d.meta.map { $0.bajo / 21 * 100 }, alto: d.meta.map { $0.alto / 21 * 100 })
+                    if vista == .circulo {
+                        VStack(spacing: 14) {
+                            Aro(d.esfuerzo.map { $0 / 21 }, lado: 220, banda: d.meta.map { $0.bajo / 21...max($0.bajo, $0.alto) / 21 }, color: { _ in .esf }) {
+                                Centro(d.esfuerzo.map { F.n($0, 1) } ?? "--", "", d.esfuerzo.map { Textos.nivel(esfuerzo: $0) } ?? "", t: 60)
+                            }
+                            if let m = d.meta { Leyenda("Meta de hoy: \(F.n(m.bajo)) a \(F.n(m.alto)) de 21", .esf.opacity(0.42)) }
+                        }
+                        .frame(maxWidth: .infinity).padding(.top, 4)
+                    } else {
+                        Portada(v: d.esfuerzo.map { F.n($0, 1) } ?? "--", u: "de 21", palabra: d.esfuerzo.map { Textos.nivel(esfuerzo: $0) } ?? "", c: .esf)
+                        Regla(pos: (d.esfuerzo ?? 0) / 21 * 100, c: .esf, bajo: d.meta.map { $0.bajo / 21 * 100 }, alto: d.meta.map { $0.alto / 21 * 100 })
+                    }
                     Text(Textos.esfuerzo(d)).font(.callout)
                 }
                 .tarjeta()
