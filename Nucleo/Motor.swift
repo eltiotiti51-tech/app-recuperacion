@@ -255,7 +255,7 @@ struct Motor {
                     partes.append((peso, r.hrv!.z!))
                 } else {
                     r.hrv = metrica(v, nil)
-                    if let b = base(diaria, antesDe: d, piso: 0.12) { partes.append((peso, metrica(v, b, registroLog: true).z!)) }
+                    if let b = base(diaria, antesDe: d, piso: 0.12) { partes.append((peso, metrica(v, b, registroLog: true).z!.entre(-1, 1))) }
                 }
             }
             if let v = mDia[d], !(buenaNoche && (pocas || salta)) {
@@ -289,7 +289,7 @@ struct Motor {
             let peso = partes.reduce(0) { $0 + $1.peso }
             if r.noche != nil || r.hrvMatinal || buenaNoche, hayCuerpo {
                 // Mientras calibra es prudente: con pocos días parecidos el puntaje se queda más cerca del centro.
-                let confianza = 0.4 + 0.6 * min(1, Double(dias0) / Double(Motor.diasCalibrar))
+                let confianza = 0.3 + 0.7 * min(1, Double(dias0) / Double(Motor.diasCalibrar))
                 let z = confianza * partes.reduce(0) { $0 + $1.peso * $1.z.entre(-2.5, 2.5) } / peso
                 let rec = (100 * Est.normal((z * 1.3).entre(-1.8, 1.8) + 0.25)).entre(1, 99)
                 r.recuperacion = rec
