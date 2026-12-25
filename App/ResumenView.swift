@@ -156,7 +156,7 @@ struct ResumenView: View {
             let h = e.registro.habitos[e.hoy] ?? Habitos()
             Button { irA(1) } label: { Enlace(icono: "book.closed.fill", c: .rec, t: h.anotados == 6 ? "Diario completo" : "Completa tu diario", d: h.anotados == 6 ? "Anotaste los 6 hábitos de hoy" : "Llevas \(h.anotados) de 6 hábitos") }
             Raya()
-            NavigationLink(value: Ruta.estres) { Enlace(icono: "wind", c: .ten, t: "Respirar al despertar", d: d.hrvMatinal ? "Listo a las \(F.hora(d.horaHRV ?? 0))" : "1 minuto acostado, antes del café") }
+            NavigationLink(value: Ruta.estres) { Enlace(icono: "wind", c: .ten, t: "Respirar al despertar", d: (d.horaHRV ?? d.horaRespiro).map { "Listo a las \(F.hora($0))" } ?? "1 minuto acostado, antes del café") }
             Raya()
             Button { irA(2) } label: { Enlace(icono: "bubble.left.fill", c: .coach, t: "Pregúntale al coach", d: "¿A qué hora me conviene dormir hoy?") }
             Raya()

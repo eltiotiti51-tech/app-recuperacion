@@ -148,13 +148,16 @@ struct Motor {
         var porDia: [Dia: [Muestra]] = [:]
         for m in hrv { porDia[Cal.dia(m.t), default: []].append(m) }
         var matinal: [(d: Dia, v: Double)] = [], nocturna: [(d: Dia, v: Double)] = [], diaria: [(d: Dia, v: Double)] = []
-        var hora: [Dia: Double] = [:], lecturasNoche: [Dia: Int] = [:]
+        var hora: [Dia: Double] = [:], lecturasNoche: [Dia: Int] = [:], respiro: [Dia: Muestra] = [:]
+        // Sin tope, para mostrar también la lectura que se descarta.
+        let todas = datos.hrv.compactMap { l in (usaRMSSD ? l.rmssd : l.sdnn).map { Muestra(t: l.t, v: $0) } }
         for d in porDia.keys.sorted() {
             let ini = Cal.inicio(d)
             diaria.append((d, Est.media(porDia[d]!.map { log($0.v) })))
             if let n = dias[d]?.noche {
                 let m = hrv.corte(n.b - 600, n.b + 3600) { $0.t }
-                if let u = m.last { matinal.append((d, Est.media(m.map { log($0.v) }))); hora[d] = u.t }
+                if let u = m.last { matinal.append((d, Est.mediana(m.map { log($0.v) }))); hora[d] = u.t }
+                respiro[d] = m.last ?? todas.corte(n.b - 600, n.b + 3600) { $0.t }.last
                 // Con varias lecturas dormido, la mediana no se mueve por una mal tomada.
                 var q = hrv.corte(n.a, n.b - 600) { $0.t }
                 lecturasNoche[d] = q.count
@@ -162,10 +165,11 @@ struct Motor {
                 if !q.isEmpty { nocturna.append((d, Est.mediana(q.map { log($0.v) }))) }
             } else {
                 let q = hrv.corte(ini + 3600, ini + 10 * 3600) { $0.t }
-                if !q.isEmpty { nocturna.append((d, Est.media(q.map { log($0.v) }))) }
+                if !q.isEmpty { nocturna.append((d, Est.mediana(q.map { log($0.v) }))) }
+                lecturasNoche[d] = q.count
                 // Durmió sin el reloj, pero se lo puso al despertar para respirar.
                 if let m = hrv.corte(ini + 5 * 3600, ini + 13 * 3600, { $0.t }).first,
-                   datos.pulso.corte(ini + 4 * 3600, m.t - 5400, { $0.t }).count < 5 {
+                   datos.pulso.corte(ini + 2 * 3600, m.t - 5400, { $0.t }).count < 5 {
                     matinal.append((d, log(m.v)))
                     hora[d] = m.t
                 }
@@ -232,6 +236,11 @@ struct Motor {
             let buenaNoche = (lecturasNoche[d] ?? 0) >= 3
             let pocas = (base(matinal, antesDe: d, piso: 0.12)?.n ?? 0) < Motor.mananasMinimas
             let salta = abs((mDia[d] ?? 0) - (nDia[d] ?? 0)) > log(2.2)
+            if buenaNoche, pocas || salta || mDia[d] == nil, let x = respiro[d] {
+                r.respiro = x.v
+                r.horaRespiro = x.t
+                r.mananas = salta && !pocas || mDia[d] == nil ? nil : matinal.filter { $0.d <= d && $0.d >= Cal.sumar(d, -150) }.count
+            }
             if let v = mDia[d], !(buenaNoche && (pocas || salta)) {
                 var b = base(matinal, antesDe: d, piso: 0.12)
                 if (b?.n ?? 0) < Motor.mananasMinimas { b = base(nocturna, antesDe: d, piso: 0.12) ?? base(diaria, antesDe: d, piso: 0.12) ?? b }
@@ -244,6 +253,7 @@ struct Motor {
                 if !q.isEmpty {
                     let b = base(nocturna, antesDe: d, piso: 0.12) ?? base(diaria, antesDe: d, piso: 0.12)
                     r.hrv = metrica(exp(buenaNoche ? nDia[d]! : Est.media(q)), b, registroLog: true)
+                    r.hrvNoche = buenaNoche
                     if let z = r.hrv?.z { partes.append((0.4, z)); dias0 = b!.n }
                 }
             }
@@ -261,7 +271,7 @@ struct Motor {
 
             // Sin noche ni lectura de la mañana no hay con qué decir cómo amaneció.
             let peso = partes.reduce(0) { $0 + $1.peso }
-            if r.noche != nil || r.hrvMatinal, r.hrv?.z != nil || r.reposo?.z != nil {
+            if r.noche != nil || r.hrvMatinal || buenaNoche, r.hrv?.z != nil || r.reposo?.z != nil {
                 let z = partes.reduce(0) { $0 + $1.peso * $1.z.entre(-2.5, 2.5) } / peso
                 let rec = (100 * Est.normal((z * 1.3).entre(-1.8, 1.8) + 0.25)).entre(1, 99)
                 r.recuperacion = rec

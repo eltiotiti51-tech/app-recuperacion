@@ -80,6 +80,29 @@ if args.count < 2 || args[1] == "pruebas" {
         hechas += 1
         if let h = DetectorSueno.detectar(x.dia, q, hasta: n.b + 1200), abs(h.a - n.a) <= 3600, abs(h.b - n.b) <= 3600 { bien += 1 }
     }
+    // Una lectura disparada al despertar no puede mandar sobre toda la noche.
+    if let x = res.dias.last(where: { $0.noche?.origen == .detectado && $0.recuperacion != nil }), let n = x.noche {
+        var q = d
+        let v = x.hrv!.valor
+        q.hrv.removeAll { $0.t > n.a && $0.t < n.b + 4000 }
+        for k in 1...5 { q.hrv.append(LecturaHRV(t: n.a + Double(k) * 4000, sdnn: v, rmssd: v)) }
+        for w in [v * 4, 400] {
+            var p = q
+            p.hrv.append(LecturaHRV(t: n.b + 900, sdnn: w, rmssd: w))
+            p.ordenar()
+            let y = Motor(datos: p, registro: r, sesiones: s, ahora: ahora).calcular().dias.first { $0.dia == x.dia }!
+            ver("lectura disparada no manda (\(F.n(w)))", !y.hrvMatinal && y.hrvNoche == true && abs(y.hrv!.valor - v) < 3 && y.horaRespiro == n.b + 900 && Textos.respiro(y) != nil, Textos.respiro(y) ?? "")
+        }
+        // Con el reloj puesto toda la noche, pero sin reconocerla, la de las 5 no es la de la mañana.
+        var p = q
+        let ini = Cal.inicio(x.dia)
+        p.pulso = p.pulso.filter { $0.t < ini - 6 * 3600 } + stride(from: ini - 6 * 3600, to: ini + 14 * 3600, by: 300).enumerated().map { Muestra(t: $1, v: $0 % 2 == 0 ? 75 : 115) }
+        p.hrv.removeAll { $0.t > ini && $0.t < ini + 14 * 3600 }
+        for h in [2.0, 3, 4, 5.2, 7, 10.2] { p.hrv.append(LecturaHRV(t: ini + h * 3600, sdnn: v, rmssd: v)) }
+        p.ordenar()
+        let y = Motor(datos: p, registro: r, sesiones: s, ahora: ahora).calcular().dias.first { $0.dia == x.dia }!
+        ver("la lectura de las 05:13 no es la de despertar", y.noche == nil && !y.hrvMatinal && y.hrvNoche == true && y.recuperacion != nil, "noche \(y.noche != nil) matinal \(y.hrvMatinal)")
+    }
     ver("primera noche sin semana previa", hechas > 10 && bien * 10 >= hechas * 8, "\(bien) de \(hechas)")
     let im = Diario.impacto(res, r)
     for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }

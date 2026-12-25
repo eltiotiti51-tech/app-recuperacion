@@ -4,7 +4,7 @@ struct RecuperacionView: View {
     @EnvironmentObject var e: Estado
     @AppStorage("vistaRecuperacion") private var vista = Parte.recuperacion.inicial
     var body: some View {
-        Pantalla(t: "Recuperación", sub: e.dia?.horaHRV.map { "Hoy, con tu lectura de las \(F.hora($0))" } ?? "Hoy") {
+        Pantalla(t: "Recuperación", sub: e.dia?.horaHRV.map { "Hoy, con tu lectura de las \(F.hora($0))" } ?? (e.dia?.hrvNoche == true ? "Hoy, con tus lecturas de la noche" : "Hoy")) {
             if let r = e.resultado, let d = e.dia {
                 if let v = d.recuperacion {
                     VStack(alignment: .leading, spacing: 12) {
@@ -30,7 +30,7 @@ struct RecuperacionView: View {
                 }
                 Titulo("Qué la explica")
                 VStack(spacing: 0) {
-                    fila(d.hrvMatinal ? "HRV matinal, pesa 50 %" : "HRV de los últimos días, pesa 40 %", d.hrv, "ms", 0, .rec, d.horaHRV.map { "Medida al despertar, \(F.hora($0))." } ?? "", r) { $0.hrv?.valor }
+                    fila(Textos.hrv(d), d.hrv, "ms", 0, .rec, d.horaHRV.map { "Medida al despertar, \(F.hora($0))." } ?? Textos.respiro(d) ?? "", r) { $0.hrv?.valor }
                     fila("Pulso en reposo, pesa \(d.hrvMatinal ? 25 : 30) %", d.reposo, "lpm", 0, .rec, "", r) { $0.reposo?.valor }
                     sueno(d, r)
                     if d.respiracion != nil { fila("Respiración, solo informativa", d.respiracion, "por min", 1, .ten, "", r, ultima: true) { $0.respiracion?.valor } }

@@ -17,6 +17,19 @@ enum Textos {
         return t + (r >= 67 ? "Es un buen día para entrenar." : r >= 34 ? "Entrena normal, sin buscar un máximo." : "Conviene un día suave.")
     }
 
+    /// De dónde salió la HRV de hoy.
+    static func hrv(_ d: ResumenDia) -> String {
+        d.hrvMatinal ? "HRV matinal, pesa 50 %" : d.hrvNoche == true ? "HRV de esta noche, pesa 40 %" : "HRV de los últimos días, pesa 40 %"
+    }
+
+    /// Qué pasó con Respirar cuando no entró al puntaje.
+    static func respiro(_ d: ResumenDia) -> String? {
+        guard let v = d.respiro, let t = d.horaRespiro else { return nil }
+        let s = "Respirar de las \(F.hora(t)): \(F.n(v)) ms. "
+        guard let n = d.mananas else { return s + "Se aparta mucho de tu noche, así que hoy no cuenta para el puntaje." }
+        return s + "Quedó guardado. Contará para el puntaje cuando juntes \(Motor.mananasMinimas) mañanas para comparar; llevas \(min(n, Motor.mananasMinimas))."
+    }
+
     /// Explica por qué no hay noche, para saber si faltó el reloj o la sincronización.
     static func sinNoche(_ d: ResumenDia) -> String {
         guard let n = d.lecturas, n > 0, let t = d.ultimaLectura else { return "No ha llegado pulso del reloj desde anoche. Si dormiste con él, déjalo cerca del iPhone unos minutos y desliza el Resumen hacia abajo." }

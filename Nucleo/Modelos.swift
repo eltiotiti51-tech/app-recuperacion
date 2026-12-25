@@ -124,6 +124,13 @@ struct ResumenDia: Codable, Identifiable {
     var hrv: Metrica?
     var hrvMatinal = false
     var horaHRV: Double?
+    /// La HRV salió de varias lecturas de esta misma noche.
+    var hrvNoche: Bool?
+    /// Lectura de Respirar que se midió hoy, pero no entró al puntaje.
+    var respiro: Double?
+    var horaRespiro: Double?
+    /// Mañanas juntadas para comparar; nil si la de hoy se descartó por apartarse mucho.
+    var mananas: Int?
     var reposo: Metrica?
     var respiracion: Metrica?
     var recuperacion: Double?
