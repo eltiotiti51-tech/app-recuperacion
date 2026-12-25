@@ -36,18 +36,20 @@ final class Estado: ObservableObject {
                 registro.notas = [Nota(dia: 20261220, texto: "Trabajo de noche los jueves"), Nota(dia: 20261222, texto: "Quiero correr 10 km en marzo")]
             }
             if ProcessInfo.processInfo.arguments.contains("-signos") {
+                var x = d
                 let a = Cal.inicio(20261224) + 3600, b = a + 9 * 3600
-                datos.pulso = datos.pulso.map { m in
+                x.pulso = x.pulso.map { m in
                     guard m.t > a, m.t < b else { return m }
                     let k = m.t - a
                     return Muestra(t: m.t, v: m.v + 9 + ((9000...9700).contains(k) || (20000...20400).contains(k) ? 14 : 0))
                 }
-                for i in datos.hrv.indices where datos.hrv[i].t > a && datos.hrv[i].t < b { datos.hrv[i].rmssd = 19; datos.hrv[i].sdnn = 19 }
-                datos.hrv.append(LecturaHRV(t: a + 14000, sdnn: 19, rmssd: 19))
-                datos.ordenar()
+                for i in x.hrv.indices where x.hrv[i].t > a && x.hrv[i].t < b { x.hrv[i].rmssd = 19; x.hrv[i].sdnn = 19 }
+                x.hrv.append(LecturaHRV(t: a + 14000, sdnn: 19, rmssd: 19))
+                x.ordenar()
+                datos = x
             }
             if ProcessInfo.processInfo.arguments.contains("-corta") { registro.horarios[20261224] = Horario(a: Cal.inicio(20261224) + 7260, b: Cal.inicio(20261224) + 29460) }
-            resultado = Motor(datos: datos, registro: registro, sesiones: s, ahora: ahora).calcular()
+            resultado = Motor(datos: datos ?? d, registro: registro, sesiones: s, ahora: ahora).calcular()
             return
         }
         resultado = Archivo.leer(Resultado.self, "resultado.json")
