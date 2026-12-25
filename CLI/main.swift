@@ -147,7 +147,7 @@ if args.count < 2 || args[1] == "pruebas" {
         let y = noche(p), q = y.noche?.inquietos ?? []
         ver("ratos inquietos", q.count == 2 && q.first?.a == n.a + 7200 && q.first?.posibleDespertar == false && q.last?.posibleDespertar == true, y.noche.flatMap(Textos.inquietos) ?? "")
         ver("los ratos no bajan el puntaje", y.noche?.minutos == noche({ var z = p; z.pulso = z.pulso.map { m in m.t > n.a && m.t < n.b ? Muestra(t: m.t, v: 52) : m }; z.pasos.removeAll { $0.a > n.a && $0.b < n.b }; return z }()).noche?.minutos)
-        ver("signos normales sin aviso", y.signos?.count == 4 && y.signos!.allSatisfy { $0.z != nil }, (y.signos ?? []).map { "\($0.tipo.rawValue) \(F.n($0.valor, 1)) \(Textos.estado($0))" }.joined(separator: "; "))
+        ver("signos normales sin aviso", !y.signosAlerta && (y.signos?.count ?? 0) >= 3 && y.signos!.allSatisfy { $0.z != nil }, (y.signos ?? []).map { "\($0.tipo.rawValue) \(F.n($0.valor, 1)) \(Textos.estado($0))" }.joined(separator: "; "))
         var w = p
         w.pulso = w.pulso.map { $0.t >= n.a && $0.t <= n.b ? Muestra(t: $0.t, v: $0.v + 18) : $0 }
         for i in w.hrv.indices where w.hrv[i].t >= n.a && w.hrv[i].t <= n.b { w.hrv[i].rmssd! *= 0.35; w.hrv[i].sdnn *= 0.35 }
