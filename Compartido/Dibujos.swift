@@ -222,7 +222,10 @@ struct BarraSueno: View {
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: r, style: .continuous).fill(Color.pista)
                     RoundedRectangle(cornerRadius: r, style: .continuous).fill(Color.sue).frame(width: max(alto * 0.5, g.size.width * min(1, n.minutos / tope)))
-                    if sobra { Capsule().fill(Color.primary).frame(width: 3, height: alto + 8).offset(x: g.size.width * n.necesidad / tope - 1.5) }
+                }
+                .frame(height: alto)
+                .overlay(alignment: .leading) {
+                    if sobra { Capsule().fill(Color.primary).frame(width: 3, height: alto + 6).offset(x: g.size.width * n.necesidad / tope - 1.5) }
                 }
             }
             .frame(height: alto)
