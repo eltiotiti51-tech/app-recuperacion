@@ -9,8 +9,8 @@ enum Textos {
     static func recuperacion(_ d: ResumenDia) -> String {
         guard let r = d.recuperacion else { return "" }
         var s: [String] = []
-        if let z = d.hrv?.z { s.append(z > 0.5 ? "Tu HRV está sobre lo habitual" : z < -0.5 ? "Tu HRV está bajo lo habitual" : "Tu HRV está en lo habitual") }
-        if let z = d.reposo?.z { s.append(z < -0.5 ? "tu pulso en reposo, más bajo que de costumbre" : z > 0.5 ? "tu pulso en reposo, más alto que de costumbre" : "tu pulso en reposo, normal") }
+        if let z = d.hrv?.z { s.append(z > 1 ? "Tu HRV está sobre lo habitual" : z < -1 ? "Tu HRV está bajo lo habitual" : "Tu HRV está en lo habitual") }
+        if let z = d.reposo?.z { s.append("tu pulso en reposo" + (s.isEmpty ? " está " : ", ") + (z < -1 ? "más bajo que de costumbre" : z > 1 ? "más alto que de costumbre" : s.isEmpty ? "en lo habitual" : "normal")) }
         else if let n = d.noche { s.append(n.puntaje >= 75 ? "dormiste bien" : "dormiste menos de lo que necesitas") }
         var t = s.joined(separator: " y ")
         t = t.isEmpty ? "" : t.prefix(1).uppercased() + t.dropFirst() + ". "

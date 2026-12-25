@@ -277,12 +277,13 @@ struct Motor {
                     r.hrvNoche = buenaNoche
                 }
             }
-            if let v = nocheReposo[d], let b = base(serieNoche, antesDe: d, piso: 2), b.n >= Motor.diasMinimos {
-                r.reposo = metrica(v, b)
+            // El de la noche manda. El de Salud se mide despierto, llega en la tarde y es más alto:
+            // mezclarlos cambiaría el puntaje a mitad del día.
+            if let v = nocheReposo[d] {
+                let b = base(serieNoche, antesDe: d, piso: 2)
+                r.reposo = metrica(v, (b?.n ?? 0) >= Motor.diasMinimos ? b : nil)
             } else if let v = reposoSalud[d] {
                 r.reposo = metrica(v, base(serieSalud, antesDe: d, piso: 2))
-            } else if let v = nocheReposo[d] {
-                r.reposo = metrica(v, nil)
             }
             let resto = partes.first?.peso == 0.4 ? 0.3 : 0.25
             if let z = r.reposo?.z { partes.append((resto, -z)) }

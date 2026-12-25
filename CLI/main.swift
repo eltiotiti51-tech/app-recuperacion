@@ -118,6 +118,15 @@ if args.count < 2 || args[1] == "pruebas" {
         p.atencion = [Tramo(a: n.b + 880, b: n.b + 950, v: 1)]
         p.ordenar()
         let y = Motor(datos: p, registro: Registro(), sesiones: [], ahora: n.b + 5000).calcular().dias.first { $0.dia == x.dia }!
+        // En la tarde Salud entrega su pulso en reposo, medido despierto: no debe mover lo de la mañana.
+        for k in 0...12 { p.reposo.append(Muestra(t: Cal.inicio(Cal.sumar(x.dia, -2 * k)) + 3600, v: k == 0 ? 61 : 60 + Double(k % 6) * 2)) }
+        p.pulso += stride(from: n.a, to: n.b, by: 300).map { Muestra(t: $0, v: 52) }
+        p.ordenar()
+        let sinSalud = { var q = p; q.reposo.removeAll { $0.t >= Cal.inicio(x.dia) }; return q }()
+        func rec(_ q: Datos) -> ResumenDia { Motor(datos: q, registro: Registro(), sesiones: [], ahora: n.b + 5000).calcular().dias.first { $0.dia == x.dia }! }
+        let antes = rec(sinSalud), despues = rec(p)
+        ver("el puntaje no cambia en la tarde", antes.recuperacion != nil && antes.recuperacion == despues.recuperacion && antes.reposo?.valor == despues.reposo?.valor && despues.reposo!.valor < 56,
+            "\(F.n(antes.recuperacion ?? 0)) y \(F.n(despues.recuperacion ?? 0)), pulso \(F.n(despues.reposo?.valor ?? 0))")
         ver("el gimnasio no cuenta como mañana", !y.hrvMatinal && y.hrvNoche == true && y.hrv?.rango == nil && y.mananas == 1 && y.diasBase == 1 && (50...85).contains(y.recuperacion ?? 0),
             "rec \(F.n(y.recuperacion ?? 0)) días \(y.diasBase). \(Textos.respiro(y) ?? "sin Respirar"). \(Textos.recuperacion(y))")
     }
