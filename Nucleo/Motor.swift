@@ -11,6 +11,7 @@ struct Motor {
     static let necesidadBase = 480.0
     /// Menos días que esto y el puntaje se marca como "calibrando".
     static let diasCalibrar = 14
+    static let mananasMinimas = 7
     static let diasMinimos = 5
 
     private var hoy: Dia { Cal.dia(ahora) }
@@ -147,15 +148,18 @@ struct Motor {
         var porDia: [Dia: [Muestra]] = [:]
         for m in hrv { porDia[Cal.dia(m.t), default: []].append(m) }
         var matinal: [(d: Dia, v: Double)] = [], nocturna: [(d: Dia, v: Double)] = [], diaria: [(d: Dia, v: Double)] = []
-        var hora: [Dia: Double] = [:]
+        var hora: [Dia: Double] = [:], lecturasNoche: [Dia: Int] = [:]
         for d in porDia.keys.sorted() {
             let ini = Cal.inicio(d)
             diaria.append((d, Est.media(porDia[d]!.map { log($0.v) })))
             if let n = dias[d]?.noche {
                 let m = hrv.corte(n.b - 600, n.b + 3600) { $0.t }
                 if let u = m.last { matinal.append((d, Est.media(m.map { log($0.v) }))); hora[d] = u.t }
-                let q = hrv.corte(n.a, n.b + 3600) { $0.t }
-                if !q.isEmpty { nocturna.append((d, Est.media(q.map { log($0.v) }))) }
+                // Con varias lecturas dormido, la mediana no se mueve por una mal tomada.
+                var q = hrv.corte(n.a, n.b - 600) { $0.t }
+                lecturasNoche[d] = q.count
+                if q.count < 3 { q = hrv.corte(n.a, n.b + 3600) { $0.t } }
+                if !q.isEmpty { nocturna.append((d, Est.mediana(q.map { log($0.v) }))) }
             } else {
                 let q = hrv.corte(ini + 3600, ini + 10 * 3600) { $0.t }
                 if !q.isEmpty { nocturna.append((d, Est.media(q.map { log($0.v) }))) }
@@ -224,9 +228,13 @@ struct Motor {
             // HRV: la de la mañana y, si no hay, el promedio de tres días.
             var partes: [(peso: Double, z: Double)] = []
             var dias0 = 0
-            if let v = mDia[d] {
+            // Respirar sube la HRV: mientras no haya mañanas con qué comparar, o si el valor se dispara, vale más la noche.
+            let buenaNoche = (lecturasNoche[d] ?? 0) >= 3
+            let pocas = (base(matinal, antesDe: d, piso: 0.12)?.n ?? 0) < Motor.mananasMinimas
+            let salta = abs((mDia[d] ?? 0) - (nDia[d] ?? 0)) > log(2.2)
+            if let v = mDia[d], !(buenaNoche && (pocas || salta)) {
                 var b = base(matinal, antesDe: d, piso: 0.12)
-                if (b?.n ?? 0) < 7 { b = base(nocturna, antesDe: d, piso: 0.12) ?? base(diaria, antesDe: d, piso: 0.12) ?? b }
+                if (b?.n ?? 0) < Motor.mananasMinimas { b = base(nocturna, antesDe: d, piso: 0.12) ?? base(diaria, antesDe: d, piso: 0.12) ?? b }
                 r.hrv = metrica(exp(v), b, registroLog: true)
                 r.hrvMatinal = true
                 r.horaHRV = hora[d]
@@ -235,7 +243,7 @@ struct Motor {
                 let q = (0...2).compactMap { k -> Double? in let x = Cal.sumar(d, -k); return nDia[x] ?? dDia[x] }
                 if !q.isEmpty {
                     let b = base(nocturna, antesDe: d, piso: 0.12) ?? base(diaria, antesDe: d, piso: 0.12)
-                    r.hrv = metrica(exp(Est.media(q)), b, registroLog: true)
+                    r.hrv = metrica(exp(buenaNoche ? nDia[d]! : Est.media(q)), b, registroLog: true)
                     if let z = r.hrv?.z { partes.append((0.4, z)); dias0 = b!.n }
                 }
             }
