@@ -39,6 +39,42 @@ enum Textos {
         return "\(F.duracion(x)) más de lo que necesitabas"
     }
 
+    static func inquietos(_ n: Noche) -> String? {
+        guard let q = n.inquietos else { return nil }
+        guard let m = q.max(by: { $0.b - $0.a < $1.b - $1.a }) else { return "Sin ratos inquietos. Es una estimación: los muy cortos se pueden perder." }
+        let p = q.filter(\.posibleDespertar).count
+        let s = q.count == 1 ? "1 rato inquieto, cerca de las \(F.hora(m.a))" : "\(q.count) ratos inquietos, el más largo cerca de las \(F.hora(m.a))"
+        return s + (p == 0 ? "." : p == 1 ? "; en uno también te moviste, así que pudiste despertar." : "; en \(p) también te moviste, así que pudiste despertar.") + " Estimado con tu pulso: soñar o darte vuelta también lo sube."
+    }
+
+    static func nombre(_ t: Signo.Tipo) -> (String, String) {
+        switch t {
+        case .pulso: return ("Pulso durmiendo", "lpm")
+        case .hrv: return ("HRV", "ms")
+        case .respiracion: return ("Respiración", "por min")
+        case .horas: return ("Horas dormidas", "h")
+        }
+    }
+
+    static func estado(_ s: Signo) -> String {
+        guard let r = s.rango, let z = s.z else {
+            let n = max(1, Motor.diasMinimos - s.noches)
+            return n == 1 ? "Falta 1 noche" : "Faltan \(n) noches"
+        }
+        let d = s.tipo == .respiracion || s.tipo == .horas ? 1 : 0
+        return (abs(z) <= Signo.ancho ? "En tu rango" : z > 0 ? "Más alto" : "Más bajo") + ", \(F.n(r.bajo, d)) a \(F.n(r.alto, d))"
+    }
+
+    static func signos(_ d: ResumenDia) -> String? {
+        guard let q = d.signos, !q.isEmpty else { return nil }
+        let listos = q.filter { $0.z != nil }
+        if listos.isEmpty { return "Zenit está conociendo tus noches. Con 5 anteriores empieza a comparar." }
+        let c = q.filter(\.cansancio).count, f = q.filter(\.fuera).count
+        if c >= 2 { return "\(c) signos se salen hacia el lado del cansancio. Puede ser una mala noche, alcohol, cansancio o que te estés enfermando; Zenit no puede saber cuál. Si te sientes mal, consulta." }
+        if f == 0 { return listos.count == 1 ? "Está dentro de lo tuyo." : "Todo dentro de lo tuyo." }
+        return c == 1 ? "Uno solo fuera de tu rango suele ser casualidad." : "Lo que se sale va hacia el lado del descanso."
+    }
+
     /// Explica por qué no hay noche, para saber si faltó el reloj o la sincronización.
     static func sinNoche(_ d: ResumenDia) -> String {
         guard let n = d.lecturas, n > 0, let t = d.ultimaLectura else { return "No ha llegado pulso del reloj desde anoche. Si dormiste con él, déjalo cerca del iPhone unos minutos y desliza el Resumen hacia abajo." }
@@ -118,6 +154,9 @@ enum Textos {
             if let v = d.hrv { x.append("HRV \(F.n(v.valor)) ms" + (v.rango.map { " (habitual \(F.n($0.bajo)) a \(F.n($0.alto)))" } ?? "")) }
             if let v = d.reposo { x.append("pulso en reposo \(F.n(v.valor))") }
             if let n = d.noche { x.append("durmió \(F.duracion(n.minutos)) de \(F.hora(n.a)) a \(F.hora(n.b)), puntaje \(F.n(n.puntaje))") }
+            if let q = d.noche?.inquietos, !q.isEmpty { x.append("\(q.count) ratos inquietos estimados") }
+            let raros = (d.signos ?? []).filter(\.fuera).map { nombre($0.tipo).0 + ($0.z! > 0 ? " más alto" : " más bajo") + " que su rango" }
+            if !raros.isEmpty { x.append("signos fuera de rango: " + raros.joined(separator: ", ")) }
             if let v = d.deuda, d.noche != nil { x.append("deuda de sueño \(F.duracion(v))") }
             if let v = d.esfuerzo { x.append("esfuerzo \(F.n(v, 1)) de 21") }
             x += d.actividades.map { "\($0.nombre) \(F.duracion(($0.b - $0.a) / 60))" + ($0.pulso.map { ", pulso \(F.n($0))" } ?? "") + ($0.tonelaje.map { ", \(F.miles($0)) kg" } ?? "") }

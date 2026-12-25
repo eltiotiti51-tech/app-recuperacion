@@ -8,7 +8,7 @@ struct SuenoView: View {
     var body: some View {
         Pantalla(t: "Sueño", sub: "Noche del \(Cal.sumar(e.hoy, -1) % 100) al \(e.hoy % 100) de \(F.meses[e.hoy / 100 % 100 - 1])") {
             if let r = e.resultado, let d = e.dia {
-                if let n = d.noche { noche(n, d); detalle(n) } else { sinNoche(d) }
+                if let n = d.noche { noche(n, d); signos(d); detalle(n) } else { sinNoche(d) }
                 deuda(d, r)
                 Titulo("Últimas 7 noches")
                 Noches7(dias: Array(r.dias.suffix(7))).frame(height: 194).tarjeta()
@@ -45,7 +45,8 @@ struct SuenoView: View {
             HStack {
                 Text("Tu noche, hora a hora").font(.callout.weight(.semibold))
                 Spacer()
-                if !n.despierto.isEmpty { HStack(spacing: 5) { RoundedRectangle(cornerRadius: 3).fill(Color.mal).frame(width: 11, height: 11); Text("Despierto").nota() } }
+                if !(n.inquietos ?? []).isEmpty { leyenda("Inquieto", .inquieto) }
+                if !n.despierto.isEmpty { leyenda("Despierto", .mal) }
             }
             Tira(n: n).frame(height: 24)
             HStack {
@@ -56,6 +57,7 @@ struct SuenoView: View {
                 Text(F.hora(n.b))
             }
             .font(.subheadline.weight(.semibold))
+            if let t = Textos.inquietos(n) { Text(t).nota().fixedSize(horizontal: false, vertical: true) }
             Button(abierto ? "Listo" : "Corregir horario") { withAnimation { abierto.toggle() } }.buttonStyle(BotonAncho(c: .sue, lleno: false))
             if abierto { corregir(n, d) }
         }
@@ -104,6 +106,54 @@ struct SuenoView: View {
                 abierto = true
             }
             .buttonStyle(BotonAncho(c: .sue))
+        }
+    }
+
+    private func leyenda(_ t: String, _ c: Color) -> some View {
+        HStack(spacing: 5) { RoundedRectangle(cornerRadius: 3).fill(c).frame(width: 11, height: 11); Text(t).nota() }
+    }
+
+    @ViewBuilder private func signos(_ d: ResumenDia) -> some View {
+        if let q = d.signos, !q.isEmpty {
+            Titulo("Signos de la noche")
+            VStack(alignment: .leading, spacing: 0) {
+                if let t = Textos.signos(d) {
+                    Text(t).font(.callout.weight(d.signosAlerta ? .semibold : .regular)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 14)
+                    Raya()
+                }
+                ForEach(q) { s in
+                    let x = Textos.nombre(s.tipo), c: Color = s.cansancio ? .esf : .sue
+                    HStack(spacing: 14) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(x.0).font(.callout.weight(.semibold))
+                            Text(Textos.estado(s)).nota()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if let z = s.z { Escala(z: z, c: c).frame(width: 74, height: 22) }
+                        Numero(F.n(s.valor, s.tipo == .respiracion || s.tipo == .horas ? 1 : 0), x.1, 22).frame(minWidth: 84, alignment: .trailing)
+                    }
+                    .padding(.vertical, 12)
+                    .accessibilityElement(children: .combine)
+                    if s.tipo != q.last?.tipo { Raya() }
+                }
+            }
+            .lista()
+            Text("Se compara contigo, no con otras personas. No es un examen médico.").nota().padding(.horizontal, 6)
+        }
+    }
+
+    /// Dónde cayó el valor; el tramo de color es el rango propio.
+    private struct Escala: View {
+        let z: Double, c: Color
+        var body: some View {
+            Canvas { g, s in
+                func x(_ z: Double) -> CGFloat { CGFloat((z.entre(-3.2, 3.2) + 3.5) / 7) * s.width }
+                let m = s.height / 2
+                g.fill(Path(roundedRect: CGRect(x: 0, y: m - 3, width: s.width, height: 6), cornerRadius: 3), with: .color(.pista))
+                g.fill(Path(roundedRect: CGRect(x: x(-Signo.ancho), y: m - 3, width: x(Signo.ancho) - x(-Signo.ancho), height: 6), cornerRadius: 3), with: .color(.sue.opacity(0.4)))
+                g.fill(Path(ellipseIn: CGRect(x: x(z) - 6.5, y: m - 6.5, width: 13, height: 13)), with: .color(c))
+            }
+            .accessibilityHidden(true)
         }
     }
 

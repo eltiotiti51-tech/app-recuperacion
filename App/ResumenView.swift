@@ -24,6 +24,9 @@ struct ResumenView: View {
                     .buttonStyle(.plain)
                 }
                 recuperacion(r, d)
+                if d.signosAlerta {
+                    NavigationLink(value: Ruta.sueno) { Enlace(icono: "exclamationmark.circle.fill", c: .esf, t: "Mira los signos de tu noche", d: "Dos o más se salieron de tu rango") }.buttonStyle(.plain).lista()
+                }
                 HStack(alignment: .top, spacing: 12) { sueno(d); esfuerzo(d) }.fixedSize(horizontal: false, vertical: true)
                 estres(d)
                 Titulo("Para hoy")

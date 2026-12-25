@@ -22,6 +22,8 @@ func mostrar(_ r: Resultado, _ n: Int) {
         var t = "\(d.dia) rec \(d.recuperacion.map { F.n($0) } ?? "--")\(d.calibrando ? "*" : " ") "
         t += "hrv \(d.hrv.map { F.n($0.valor) + "/" + ($0.z.map { F.n($0, 1) } ?? "?") } ?? "--") rep \(d.reposo.map { F.n($0.valor) + "/" + ($0.z.map { F.n($0, 1) } ?? "?") } ?? "--") "
         t += s.map { "sueño \(F.hora($0.a))-\(F.hora($0.b)) \(F.duracion($0.minutos)) p\(F.n($0.puntaje)) ef\(F.n($0.eficiencia * 100)) \($0.origen.rawValue)" } ?? "sin noche"
+        if let q = s?.inquietos { t += " inq \(q.count)/\(q.filter(\.posibleDespertar).count)" }
+        if let q = d.signos { t += " sig " + q.map { "\($0.tipo.rawValue.prefix(1))\($0.z.map { F.n($0, 1) } ?? "?")" }.joined(separator: ",") + (d.signosAlerta ? " ALERTA" : "") }
         let e = d.estres.compactMap(\.valor)
         t += " | esf \(d.esfuerzo.map { F.n($0, 1) } ?? "--") z \(d.zonas.map { F.n($0) }.joined(separator: "/")) pasos \(F.miles(d.pasos)) deuda \(d.deuda.map { F.duracion($0) } ?? "--")"
         if !e.isEmpty { t += " estres \(F.n(Est.media(e), 1)) max \(F.n(e.max()!, 1))" }
@@ -129,6 +131,30 @@ if args.count < 2 || args[1] == "pruebas" {
             "\(F.n(antes.recuperacion ?? 0)) y \(F.n(despues.recuperacion ?? 0)), pulso \(F.n(despues.reposo?.valor ?? 0))")
         ver("el gimnasio no cuenta como mañana", !y.hrvMatinal && y.hrvNoche == true && y.hrv?.rango == nil && y.mananas == 1 && y.diasBase == 1 && (50...85).contains(y.recuperacion ?? 0),
             "rec \(F.n(y.recuperacion ?? 0)) días \(y.diasBase). \(Textos.respiro(y) ?? "sin Respirar"). \(Textos.recuperacion(y))")
+    }
+    // Ratos inquietos y signos
+    if let x = res.dias.last(where: { $0.noche?.origen == .detectado }), let n = x.noche {
+        var p = d
+        p.pulso.removeAll { $0.t >= n.a && $0.t <= n.b }
+        p.pasos.removeAll { $0.b >= n.a && $0.a <= n.b }
+        p.sueno = [Tramo(a: n.a, b: n.b, v: 1)]
+        for t in stride(from: n.a, to: n.b, by: 300) {
+            let k = t - n.a
+            p.pulso.append(Muestra(t: t, v: (7200...7500).contains(k) || (14400...14700).contains(k) ? 68 : k < 600 ? 72 : 52))
+        }
+        p.pasos.append(Tramo(a: n.a + 14450, b: n.a + 14600, v: 22))
+        func noche(_ q: Datos) -> ResumenDia { var q = q; q.ordenar(); return Motor(datos: q, registro: r, sesiones: s, ahora: ahora).calcular().dias.first { $0.dia == x.dia }! }
+        let y = noche(p), q = y.noche?.inquietos ?? []
+        ver("ratos inquietos", q.count == 2 && q.first?.a == n.a + 7200 && q.first?.posibleDespertar == false && q.last?.posibleDespertar == true, y.noche.flatMap(Textos.inquietos) ?? "")
+        ver("los ratos no bajan el puntaje", y.noche?.minutos == noche({ var z = p; z.pulso = z.pulso.map { m in m.t > n.a && m.t < n.b ? Muestra(t: m.t, v: 52) : m }; z.pasos.removeAll { $0.a > n.a && $0.b < n.b }; return z }()).noche?.minutos)
+        ver("signos normales sin aviso", y.signos?.count == 4 && y.signos!.allSatisfy { $0.z != nil }, (y.signos ?? []).map { "\($0.tipo.rawValue) \(F.n($0.valor, 1)) \(Textos.estado($0))" }.joined(separator: "; "))
+        var w = p
+        w.pulso = w.pulso.map { $0.t >= n.a && $0.t <= n.b ? Muestra(t: $0.t, v: $0.v + 18) : $0 }
+        for i in w.hrv.indices where w.hrv[i].t >= n.a && w.hrv[i].t <= n.b { w.hrv[i].rmssd! *= 0.35; w.hrv[i].sdnn *= 0.35 }
+        w.hrv.append(LecturaHRV(t: n.a + 9000, sdnn: 14, rmssd: 14))
+        ver("dos signos de cansancio avisan", noche(w).signosAlerta, Textos.signos(noche(w)) ?? "")
+        for i in w.hrv.indices where w.hrv[i].t >= n.a && w.hrv[i].t <= n.b { w.hrv[i].rmssd! = 110; w.hrv[i].sdnn = 110 }
+        ver("uno solo no avisa", !noche(w).signosAlerta, Textos.signos(noche(w)) ?? "")
     }
     ver("primera noche sin semana previa", hechas > 10 && bien * 10 >= hechas * 8, "\(bien) de \(hechas)")
     // Receso: sin meta ni consejos de entrenar, y al volver se compara con los días activos.

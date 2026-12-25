@@ -186,6 +186,7 @@ struct Noche: Codable {
     var puntaje: Double = 0
     var estres: Double?
     var pulsoMedio: Double?
+    var inquietos: [Rato]?
     var suficiencia: Double { min(1, minutos / max(1, necesidad)) }
 }
 
@@ -238,6 +239,7 @@ struct ResumenDia: Codable, Identifiable {
     /// Días de pulso en reposo con que se comparó el estrés.
     var estresDias: Int?
     var estresMedio: Double?
+    var signos: [Signo]?
     /// Motivo del receso deportivo; vacío si no se anotó, nil si no hay receso.
     var receso: String?
     var deuda: Double?
@@ -248,6 +250,8 @@ struct ResumenDia: Codable, Identifiable {
     var ultimaLectura: Double?
     var meta: Rango?
 
+    /// Dos o más signos hacia el lado del cansancio.
+    var signosAlerta: Bool { (signos ?? []).filter(\.cansancio).count >= 2 }
     var estresProvisorio: Bool { estresBase && (estresDias ?? 0) < Motor.diasEstres }
     var ultimoEstres: PuntoEstres? { estres.last { $0.valor != nil } }
 }

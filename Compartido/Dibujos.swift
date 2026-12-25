@@ -253,6 +253,10 @@ struct Tira: View {
                 let x = CGFloat((a - n.a) / total) * s.width, w = CGFloat((b - a) / total) * s.width
                 g.fill(Path(roundedRect: CGRect(x: x + 1, y: 0, width: max(2, w - 2), height: s.height), cornerRadius: min(8, w / 2.2)), with: .color(d ? .mal : .sue))
             }
+            for r in n.inquietos ?? [] {
+                let c = CGFloat(((r.a + r.b) / 2 - n.a) / total) * s.width, w = max(5, CGFloat((r.b - r.a) / total) * s.width)
+                g.fill(Path(roundedRect: CGRect(x: c - w / 2, y: 0, width: w, height: s.height), cornerRadius: 2.5), with: .color(.inquieto))
+            }
         }
         .accessibilityHidden(true)
     }

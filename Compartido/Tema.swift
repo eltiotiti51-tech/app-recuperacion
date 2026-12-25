@@ -13,6 +13,7 @@ extension Color {
     static let pista = Color(claro: 0xE3E3E8, oscuro: 0x37373A)
     static let rec = Color(claro: 0x1A7F37, oscuro: 0x30D158)
     static let sue = Color(claro: 0x5552D9, oscuro: 0x8E8BFF)
+    static let inquieto = Color(claro: 0xC9C7FF, oscuro: 0xE6E5FF)
     static let esf = Color(claro: 0xB45300, oscuro: 0xFF9F0A)
     static let ten = Color(claro: 0x0B7285, oscuro: 0x40C8E0)
     static let coach = Color(claro: 0x0066D6, oscuro: 0x409CFF)

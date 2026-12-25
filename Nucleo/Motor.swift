@@ -197,6 +197,7 @@ struct Motor {
         var serieNoche: [(d: Dia, v: Double)] = [], pulsoNoche: [(d: Dia, v: Double)] = [], serieResp: [(d: Dia, v: Double)] = []
         for d in lista {
             guard let n = dias[d]!.noche else { continue }
+            dias[d]!.noche!.inquietos = Inquietud.ratos(n, pulso: datos.pulso, pasos: datos.pasos)
             let q = datos.pulso.corte(n.a, n.b) { $0.t }
             if q.count >= 20 {
                 dias[d]!.noche!.pulsoMedio = Est.media(q.map(\.v))
@@ -284,6 +285,22 @@ struct Motor {
                 r.reposo = metrica(v, (b?.n ?? 0) >= Motor.diasMinimos ? b : nil)
             } else if let v = reposoSalud[d] {
                 r.reposo = metrica(v, base(serieSalud, antesDe: d, piso: 2))
+            }
+            if let n = r.noche {
+                func signo(_ t: Signo.Tipo, _ v: Double?, _ serie: [(d: Dia, v: Double)], _ piso: Double, log l: Bool = false) -> Signo? {
+                    guard let v else { return nil }
+                    let previas = serie.filter { $0.d < d && $0.d >= Cal.sumar(d, -150) }.count
+                    var s = Signo(tipo: t, valor: l ? exp(v) : v, noches: previas)
+                    if let b = base(serie, antesDe: d, piso: piso), previas >= Motor.diasMinimos {
+                        let lo = b.media - Signo.ancho * b.desv, hi = b.media + Signo.ancho * b.desv
+                        s.rango = Rango(bajo: l ? exp(lo) : lo, alto: l ? exp(hi) : hi)
+                        s.z = (v - b.media) / b.desv
+                    }
+                    return s
+                }
+                let horas = lista.compactMap { x in dias[x]!.noche.map { (d: x, v: $0.minutos / 60) } }
+                r.signos = [signo(.pulso, nocheReposo[d], serieNoche, 2), signo(.hrv, (lecturasNoche[d] ?? 0) >= 3 ? nDia[d] : nil, nocturna, 0.12, log: true),
+                            signo(.respiracion, respDia[d], serieResp, 0.5), signo(.horas, n.minutos / 60, horas, 0.5)].compactMap { $0 }
             }
             let resto = partes.first?.peso == 0.4 ? 0.3 : 0.25
             if let z = r.reposo?.z { partes.append((resto, -z)) }
