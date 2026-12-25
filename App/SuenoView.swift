@@ -147,7 +147,7 @@ struct SuenoView: View {
         let z: Double, c: Color
         var body: some View {
             Canvas { g, s in
-                func x(_ z: Double) -> CGFloat { CGFloat((z.entre(-3.2, 3.2) + 3.5) / 7) * s.width }
+                func x(_ z: Double) -> CGFloat { CGFloat((z.entre(-2.8, 2.8) + 3.5) / 7) * s.width }
                 let m = s.height / 2
                 g.fill(Path(roundedRect: CGRect(x: 0, y: m - 3, width: s.width, height: 6), cornerRadius: 3), with: .color(.pista))
                 g.fill(Path(roundedRect: CGRect(x: x(-Signo.ancho), y: m - 3, width: x(Signo.ancho) - x(-Signo.ancho), height: 6), cornerRadius: 3), with: .color(.sue.opacity(0.4)))
