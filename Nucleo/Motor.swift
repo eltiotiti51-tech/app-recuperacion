@@ -191,13 +191,15 @@ struct Motor {
         let nDia = Dictionary(uniqueKeysWithValues: nocturna.map { ($0.d, $0.v) })
         let dDia = Dictionary(uniqueKeysWithValues: diaria.map { ($0.d, $0.v) })
 
+        let (subida, aciertos) = Inquietud.ajustar(registro, datos.pulso)
         var reposoSalud: [Dia: Double] = [:]
         for m in datos.reposo { reposoSalud[Cal.dia(m.t)] = m.v }
         let serieSalud = reposoSalud.keys.sorted().map { (d: $0, v: reposoSalud[$0]!) }
         var serieNoche: [(d: Dia, v: Double)] = [], pulsoNoche: [(d: Dia, v: Double)] = [], serieResp: [(d: Dia, v: Double)] = []
         for d in lista {
             guard let n = dias[d]!.noche else { continue }
-            dias[d]!.noche!.inquietos = Inquietud.ratos(n, pulso: datos.pulso, pasos: datos.pasos)
+            dias[d]!.noche!.inquietos = Inquietud.ratos(n, pulso: datos.pulso, pasos: datos.pasos, subida: subida)
+            if let q = registro.despertares?[d] { Inquietud.aplicar(q, a: &dias[d]!.noche!) }
             let q = datos.pulso.corte(n.a, n.b) { $0.t }
             if q.count >= 20 {
                 dias[d]!.noche!.pulsoMedio = Est.media(q.map(\.v))
@@ -328,6 +330,8 @@ struct Motor {
 
         // 4. Resumen general
         var res = Resultado(calculado: ahora, pulsoMaximo: maximo)
+        res.subida = subida
+        res.aciertos = aciertos
         let rec = lista.suffix(60).compactMap { dias[$0]!.recuperacion }.suffix(30)
         if rec.count >= 7 { res.rangoRecuperacion = Rango(bajo: Est.percentil(Array(rec), 0.15), alto: Est.percentil(Array(rec), 0.85)) }
         let h = dias[hoy]!

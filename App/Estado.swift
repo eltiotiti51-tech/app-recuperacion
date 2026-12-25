@@ -20,7 +20,7 @@ final class Estado: ObservableObject {
 
     let demo = ProcessInfo.processInfo.arguments.contains("-demo")
     private let salud = Salud()
-    private var datos: Datos?
+    private(set) var datos: Datos?
     private var ultima = Date.distantPast
     private var tarea: Task<Void, Never>?
 
@@ -48,6 +48,7 @@ final class Estado: ObservableObject {
                 x.ordenar()
                 datos = x
             }
+            if ProcessInfo.processInfo.arguments.contains("-recorrer") { registro.despertares = [20261224: [Despertar(t: Cal.inicio(20261224) + 12720, respuesta: .si, minutos: 15)]] }
             if ProcessInfo.processInfo.arguments.contains("-corta") { registro.horarios[20261224] = Horario(a: Cal.inicio(20261224) + 7260, b: Cal.inicio(20261224) + 29460) }
             resultado = Motor(datos: datos ?? d, registro: registro, sesiones: s, ahora: ahora).calcular()
             return
@@ -120,6 +121,16 @@ final class Estado: ObservableObject {
         let t = BGAppRefreshTaskRequest(identifier: tareaFondo)
         t.earliestBeginDate = Date(timeIntervalSinceNow: 40 * 60)
         try? BGTaskScheduler.shared.submit(t)
+    }
+
+    /// Anota lo que la persona recuerda; `nil` borra la respuesta.
+    func responder(_ d: Dia, _ t: Double, _ r: Despertar?) {
+        var q = registro.despertares ?? [:]
+        var v = (q[d] ?? []).filter { $0.t != t }
+        if let r { v.append(r) }
+        q[d] = v.isEmpty ? nil : v.sorted { $0.t < $1.t }
+        registro.despertares = q
+        recalcular()
     }
 
     /// Recalcula poco después del último cambio, no con cada toque.

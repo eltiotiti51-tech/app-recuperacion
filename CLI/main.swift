@@ -147,6 +147,25 @@ if args.count < 2 || args[1] == "pruebas" {
         let y = noche(p), q = y.noche?.inquietos ?? []
         ver("ratos inquietos", q.count == 2 && q.first?.a == n.a + 7200 && q.first?.posibleDespertar == false && q.last?.posibleDespertar == true, y.noche.flatMap(Textos.inquietos) ?? "")
         ver("los ratos no bajan el puntaje", y.noche?.minutos == noche({ var z = p; z.pulso = z.pulso.map { m in m.t > n.a && m.t < n.b ? Muestra(t: m.t, v: 52) : m }; z.pasos.removeAll { $0.a > n.a && $0.b < n.b }; return z }()).noche?.minutos)
+        // Lo que la persona recuerda cuenta en las horas y calibra las marcas.
+        var rd = r
+        rd.despertares = [x.dia: [Despertar(t: n.a + 7350, respuesta: .si, minutos: 30), Despertar(t: n.a + 14550, respuesta: .nose), Despertar(t: n.a + 20000, respuesta: .si, minutos: 15, agregado: true)]]
+        p.ordenar()
+        let con = Motor(datos: p, registro: rd, sesiones: s, ahora: ahora).calcular(), nc = con.dias.first { $0.dia == x.dia }!.noche!
+        ver("los despertares confirmados descuentan", abs(y.noche!.minutos - nc.minutos - 45) < 0.1 && nc.despierto.count == y.noche!.despierto.count + 2 && nc.puntaje < y.noche!.puntaje && nc.inquietos == y.noche!.inquietos,
+            "\(F.duracion(y.noche!.minutos)) a \(F.duracion(nc.minutos)). \(Textos.aciertos(con.aciertos!, con.subida!) ?? "")")
+        var pq = Datos(), rq = Registro()
+        for k in 0..<16 {
+            let a = Cal.inicio(Cal.sumar(x.dia, -k)) + 3600, dk = Cal.sumar(x.dia, -k)
+            pq.sueno.append(Tramo(a: a, b: a + 8 * 3600, v: 1))
+            for t in stride(from: a, to: a + 8 * 3600, by: 300) { let q = t - a; pq.pulso.append(Muestra(t: t, v: q == 7200 ? 62 : q == 18000 ? 70 : 50)) }
+            rq.despertares = (rq.despertares ?? [:]).merging([dk: [Despertar(t: a + 7200, respuesta: .no), Despertar(t: a + 18000, respuesta: .si, minutos: 5)]]) { $1 }
+        }
+        pq.ordenar()
+        let aj = Motor(datos: pq, registro: rq, sesiones: [], ahora: ahora).calcular()
+        ver("la regla se ajusta con 14 noches", aj.subida == 13 && aj.aciertos?.ajustado == true && aj.dias.first { $0.dia == x.dia }?.noche?.inquietos?.count == 1, "\(F.n(aj.subida ?? 0)). \(Textos.aciertos(aj.aciertos!, aj.subida!) ?? "")")
+        rq.despertares = rq.despertares!.filter { $0.key > Cal.sumar(x.dia, -10) }
+        ver("antes de 14 noches no cambia", Motor(datos: pq, registro: rq, sesiones: [], ahora: ahora).calcular().subida == Inquietud.subida)
         ver("signos normales sin aviso", !y.signosAlerta && (y.signos?.count ?? 0) >= 3 && y.signos!.allSatisfy { $0.z != nil }, (y.signos ?? []).map { "\($0.tipo.rawValue) \(F.n($0.valor, 1)) \(Textos.estado($0))" }.joined(separator: "; "))
         var w = p
         w.pulso = w.pulso.map { $0.t >= n.a && $0.t <= n.b ? Muestra(t: $0.t, v: $0.v + 18) : $0 }

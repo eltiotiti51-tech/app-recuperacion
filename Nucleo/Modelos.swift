@@ -131,6 +131,18 @@ struct Nota: Codable, Equatable, Identifiable {
     var texto: String
 }
 
+/// Lo que la persona recuerda de un rato de la noche.
+struct Despertar: Codable, Equatable, Identifiable {
+    enum Respuesta: String, Codable { case si, no, nose }
+    var id: Double { t }
+    var t: Double
+    var respuesta: Respuesta
+    /// Cuánto estuvo despierto, más o menos.
+    var minutos: Int?
+    /// Zenit no lo había marcado.
+    var agregado = false
+}
+
 struct Registro: Codable {
     var habitos: [Dia: Habitos] = [:]
     var horarios: [Dia: Horario] = [:]
@@ -141,6 +153,7 @@ struct Registro: Codable {
     /// Sesiones donde se confirmó si el peso anotado era de una sola mancuerna.
     var mancuernas: [String: Bool] = [:]
     // Opcionales, para seguir leyendo los archivos y respaldos anteriores.
+    var despertares: [Dia: [Despertar]]?
     var recesos: [Receso]?
     var notas: [Nota]?
     /// Si las notas acompañan las preguntas al coach.
@@ -256,6 +269,15 @@ struct ResumenDia: Codable, Identifiable {
     var ultimoEstres: PuntoEstres? { estres.last { $0.valor != nil } }
 }
 
+/// Las marcas de la noche contra lo que la persona recuerda.
+struct Aciertos: Codable, Equatable {
+    var si = 0
+    var no = 0
+    var perdidos = 0
+    var noches = 0
+    var ajustado = false
+}
+
 struct Resultado: Codable {
     var calculado: Double = 0
     var pulsoMaximo: Double = 190
@@ -274,6 +296,9 @@ struct Resultado: Codable {
     var edad: EdadCorporal?
     var vo2: Double?
     var vo2Cambio: Double?
+    /// Latidos que tiene que subir el pulso para marcar un rato.
+    var subida: Double?
+    var aciertos: Aciertos?
 
     var hoy: ResumenDia? { dias.last }
 }

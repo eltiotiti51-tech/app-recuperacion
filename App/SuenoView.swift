@@ -4,6 +4,7 @@ struct SuenoView: View {
     @EnvironmentObject var e: Estado
     @AppStorage("vistaSueno") private var vista = Parte.sueno.inicial
     @State private var abierto = false
+    @State private var sel: Double? = ProcessInfo.processInfo.arguments.contains("-recorrer") ? Cal.inicio(20261224) + 12720 : nil
 
     var body: some View {
         Pantalla(t: "Sueño", sub: "Noche del \(Cal.sumar(e.hoy, -1) % 100) al \(e.hoy % 100) de \(F.meses[e.hoy / 100 % 100 - 1])") {
@@ -40,7 +41,7 @@ struct SuenoView: View {
                 }
             }
             BarraSueno(n: n, alto: 34, meta: "Necesitabas ")
-            (Text(Textos.metaSueno(n) + ". ").bold() + Text("Puntaje: \(F.n(n.puntaje)) de 100.").foregroundColor(.sub)).font(.callout).fixedSize(horizontal: false, vertical: true)
+            (Text(Textos.metaSueno(n) + ". ").bold() + Text(Textos.puntajeSueno(n)).foregroundColor(.sub)).font(.callout).fixedSize(horizontal: false, vertical: true)
             Raya()
             HStack {
                 Text("Tu noche, hora a hora").font(.callout.weight(.semibold))
@@ -48,7 +49,7 @@ struct SuenoView: View {
                 if !(n.inquietos ?? []).isEmpty { leyenda("Inquieto", .inquieto) }
                 if !n.despierto.isEmpty { leyenda("Despierto", .mal) }
             }
-            Tira(n: n).frame(height: 24)
+            RecorrerNoche(n: n, dia: d.dia, sel: $sel)
             HStack {
                 Text(F.hora(n.a))
                 Spacer()
@@ -58,6 +59,7 @@ struct SuenoView: View {
             }
             .font(.subheadline.weight(.semibold))
             if let t = Textos.inquietos(n) { Text(t).nota().fixedSize(horizontal: false, vertical: true) }
+            RespuestasNoche(n: n, dia: d.dia, sel: $sel)
             Button(abierto ? "Listo" : "Corregir horario") { withAnimation { abierto.toggle() } }.buttonStyle(BotonAncho(c: .sue, lleno: false))
             if abierto { corregir(n, d) }
         }

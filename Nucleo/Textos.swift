@@ -39,6 +39,27 @@ enum Textos {
         return "\(F.duracion(x)) más de lo que necesitabas"
     }
 
+    static func aciertos(_ a: Aciertos, _ subida: Double) -> String? {
+        let n = a.si + a.no
+        guard n + a.perdidos > 0 else { return nil }
+        var s = n == 0 ? "" : "Zenit acertó \(a.si) de \(n) \(n == 1 ? "marca" : "marcas") que respondiste."
+        if a.perdidos > 0 { s += (s.isEmpty ? "" : " ") + "Se le \(a.perdidos == 1 ? "pasó 1 despertar" : "pasaron \(a.perdidos) despertares")." }
+        if a.ajustado { return s + " Ya se ajustó a ti: marca cuando tu pulso sube \(F.n(subida)) latidos." }
+        return a.noches >= Inquietud.nochesAjuste ? s : s + " Con \(Inquietud.nochesAjuste) noches respondidas ajusta la regla; llevas \(a.noches)."
+    }
+
+    static func respuesta(_ d: Despertar) -> String {
+        switch d.respuesta {
+        case .si: return "Desperté" + (d.minutos.map { ", \(F.duracion(Double($0)))" } ?? "")
+        case .no: return "No desperté"
+        case .nose: return "No sé"
+        }
+    }
+
+    static func puntajeSueno(_ n: Noche) -> String {
+        n.regularidad == nil ? "Puntaje provisorio: \(F.n(n.puntaje)) de 100, falta tu regularidad." : "Puntaje: \(F.n(n.puntaje)) de 100."
+    }
+
     static func inquietos(_ n: Noche) -> String? {
         guard let q = n.inquietos else { return nil }
         guard let m = q.max(by: { $0.b - $0.a < $1.b - $1.a }) else { return "Sin ratos inquietos. Es una estimación: los muy cortos se pueden perder." }
