@@ -76,15 +76,17 @@ struct Rayas: View, Animatable {
                 return p
             }
             let borde = largo * 0.45
-            for i in 0..<n {
-                let f = Double(i) / Double(cerrado ? n : n - 1)
+            let pasos = Double(cerrado ? n : n - 1)
+            // La marca ocupa el lugar de una línea, para no cortar a las vecinas.
+            let lugar = marca.map { Int(($0.entre(0, 1) * pasos).rounded()) % n }
+            for i in 0..<n where i != lugar {
+                let f = Double(i) / pasos
                 let c: Color
                 if lleno > 0, f <= lleno { c = color(f) } else if let b = banda, b.contains(f) { c = color(f).opacity(0.42) } else if let t = tenue { c = color(f).opacity(t) } else { c = .pista }
                 g.stroke(raya(f, borde, borde + largo), with: .color(c), style: StrokeStyle(lineWidth: grueso, lineCap: .round))
             }
-            if let m = marca {
-                g.stroke(raya(m, borde * 0.4, borde * 1.6 + largo), with: .color(.tarjeta), style: StrokeStyle(lineWidth: grueso * 3, lineCap: .round))
-                g.stroke(raya(m, borde * 0.4, borde * 1.6 + largo), with: .color(colorMarca), style: StrokeStyle(lineWidth: grueso * 1.35, lineCap: .round))
+            if let m = lugar {
+                g.stroke(raya(Double(m) / pasos, borde * 0.4, borde * 1.6 + largo), with: .color(colorMarca), style: StrokeStyle(lineWidth: grueso * 1.35, lineCap: .round))
             }
         }
     }
@@ -162,7 +164,7 @@ struct Velocimetro: View {
     var body: some View {
         let grande = lado > 160
         VStack(spacing: grande ? 0 : -2) {
-            Aro(v.map { $0 / 3 }, lado: lado, colorMarca: .primary, giro: 230, tenue: 0.26, sigue: true, color: { Color.logo($0) }) {
+            Aro(v.map { $0 / 3 }, lado: lado, colorMarca: .primary, giro: 230, tenue: 0.45, sigue: true, color: { Color.logo($0) }) {
                 Centro(v.map { F.n($0, 1) } ?? "--", "", v.map { Textos.nivel(estres: $0) } ?? "", t: lado * 0.27, c: v.map { Color.logo($0 / 3) } ?? .sub)
             }
             if grande {
@@ -247,7 +249,7 @@ struct Miniatura: View {
     var body: some View {
         if v == .circulo {
             if p == .estres {
-                Aro(0.45, lado: 52, colorMarca: .primary, giro: 230, tenue: 0.26, sigue: true, color: { Color.logo($0) }) { EmptyView() }
+                Aro(0.45, lado: 52, colorMarca: .primary, giro: 230, tenue: 0.45, sigue: true, color: { Color.logo($0) }) { EmptyView() }
             } else {
                 Aro(p == .esfuerzo ? 0.55 : p == .edad ? 0.4 : 0.76, lado: 50, marca: p == .edad ? 0.6 : p == .esfuerzo ? nil : 0.6, colorMarca: p == .edad ? .primary : .coach, giro: p == .edad ? 250 : 360, color: { _ in p.color }) { EmptyView() }
             }
