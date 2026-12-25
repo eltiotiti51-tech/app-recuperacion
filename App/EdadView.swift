@@ -38,7 +38,7 @@ struct EdadView: View {
                 }
                 .lista()
                 if !x.faltan.isEmpty { Text("Todavía no se cuenta: \(x.faltan.joined(separator: ", ").lowercased()). Faltan datos recientes.").nota().padding(.horizontal, 4) }
-                if let a = Textos.ayuda(x) {
+                if e.registro.receso(e.hoy) == nil, let a = Textos.ayuda(x) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Lo que más ayudaría").font(.subheadline.weight(.semibold)).foregroundColor(.edad)
                         Text(a.titulo).font(.title3.bold())

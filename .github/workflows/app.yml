@@ -85,7 +85,8 @@ jobs:
           }
           TODO="-vistaRecuperacion circulo -vistaSueno circulo -vistaEsfuerzo circulo -vistaEdad circulo"
           MODO=""; xcrun simctl ui "$ID" appearance dark
-          for v in resumen sueno recuperacion; do foto $v; done
+          for v in resumen recuperacion estres ajustes; do foto $v; done
+          MODO="-receso"; for v in resumen receso sobreMi esfuerzo; do foto $v "-demo -receso -ver $v"; done
           ls -la out
       - name: Dejar las capturas en la rama salida-pantallas
         if: always()

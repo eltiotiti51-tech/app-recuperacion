@@ -27,7 +27,11 @@ final class Estado: ObservableObject {
             let ahora = Cal.c.date(from: c)!.timeIntervalSince1970
             let (d, r, s) = Demo.crear(ahora)
             (datos, registro, sesiones, conectado) = (d, r, s, true)
-            resultado = Motor(datos: d, registro: r, sesiones: s, ahora: ahora).calcular()
+            if ProcessInfo.processInfo.arguments.contains("-receso") {
+                registro.recesos = [Receso(desde: Cal.sumar(20261224, -11), hasta: nil, motivo: "lesión")]
+                registro.notas = [Nota(dia: 20261220, texto: "Trabajo de noche los jueves"), Nota(dia: 20261222, texto: "Quiero correr 10 km en marzo")]
+            }
+            resultado = Motor(datos: d, registro: registro, sesiones: s, ahora: ahora).calcular()
             return
         }
         resultado = Archivo.leer(Resultado.self, "resultado.json")
@@ -75,7 +79,10 @@ final class Estado: ObservableObject {
         let m = Motor(datos: datos, registro: registro, sesiones: sesiones, ahora: demo ? resultado!.calculado : Date().timeIntervalSince1970)
         let r = await Task.detached(priority: .userInitiated) { m.calcular() }.value
         resultado = r
-        if !demo { Archivo.guardar(r, "resultado.json") }
+        if !demo {
+            Archivo.guardar(r, "resultado.json")
+            await Avisos.programar(r)
+        }
     }
 
     /// Recalcula poco después del último cambio, no con cada toque.

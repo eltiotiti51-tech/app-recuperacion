@@ -139,9 +139,15 @@ if args.count < 2 || args[1] == "pruebas" {
     for i in dd.hrv.indices where dd.hrv[i].t > corte && dd.hrv[i].t < hoy0 { dd.hrv[i].rmssd! *= 0.6; dd.hrv[i].sdnn *= 0.6 }
     let con = Motor(datos: dd, registro: rr, sesiones: s, ahora: ahora).calcular().hoy!, sin = Motor(datos: dd, registro: r, sesiones: s, ahora: ahora).calcular().hoy!
     ver("al volver se compara con los días activos", con.hrv!.rango!.bajo > sin.hrv!.rango!.bajo * 1.15 && con.meta != nil, "\(F.n(con.hrv!.rango!.bajo)) contra \(F.n(sin.hrv!.rango!.bajo))")
-    let viejo = Data(#"{"habitos":[],"horarios":[],"siestas":[],"metas":{"dormir":5,"pantalla":4,"entrenar":4,"creatina":7},"mancuernas":{}}"#.utf8)
+    let viejo = Data(#"{"habitos":{},"horarios":{},"siestas":{},"metas":{"dormir":5,"pantalla":4,"entrenar":4,"creatina":7},"mancuernas":{}}"#.utf8)
     ver("lee el diario de la versión anterior", (try? JSONDecoder().decode(Registro.self, from: viejo)) != nil)
     ver("estrés de la semana", res.dias.suffix(6).allSatisfy { $0.estresMedio != nil }, res.dias.suffix(7).map { F.n($0.estresMedio ?? -1, 1) }.joined(separator: " "))
+    let todos: Set<String> = ["dormir", "manana", "renovar"]
+    let pl = Plan.crear(res, encendidos: todos, vence: ahora + 7 * 86400, ahora: ahora)
+    func cu(_ i: String) -> String { pl.first { $0.id == i }.map { "\(Cal.dia($0.t)) \(F.hora($0.t))" } ?? "no" }
+    ver("avisos a la hora que toca", cu("dormir-0") == "no" && cu("dormir-1").hasPrefix("20261225 00:") && cu("manana-0") == "no" && cu("manana-1").hasPrefix("20261225 0") && cu("renovar-2") == "20261229 12:00" && Set(pl.map(\.id)).isSubset(of: Set(Plan.ids)), "dormir \(cu("dormir-1")) mañana \(cu("manana-1")) renovar \(cu("renovar-2"))")
+    let pl0 = Plan.crear(nil, encendidos: ["manana", "dormir"], vence: nil, ahora: ahora)
+    ver("avisos sin historia", pl0.first?.id == "manana-1" && F.hora(pl0[0].t) == "11:15" && !pl0.contains { $0.id.hasPrefix("dormir") })
     let im = Diario.impacto(res, r)
     for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }
     ver("el alcohol baja la recuperación", (im.listos.first { $0.nombre == "Alcohol" }?.diferencia ?? 0) < -5)

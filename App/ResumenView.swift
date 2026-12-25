@@ -11,6 +11,18 @@ struct ResumenView: View {
     var body: some View {
         Pantalla(t: "Resumen", sub: F.largo(e.hoy)) {
             if let r = e.resultado, let d = e.dia {
+                if let x = e.registro.receso(e.hoy) {
+                    NavigationLink(value: Ruta.receso) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "pause.circle.fill").foregroundColor(.coach)
+                            Text(Textos.receso(x, e.hoy)).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundColor(.sub)
+                        }
+                        .tarjeta(14)
+                    }
+                    .buttonStyle(.plain)
+                }
                 recuperacion(r, d)
                 HStack(alignment: .top, spacing: 12) { sueno(d); esfuerzo(d) }.fixedSize(horizontal: false, vertical: true)
                 estres(d)
@@ -130,7 +142,7 @@ struct ResumenView: View {
 
     private func meta(_ d: ResumenDia) -> String {
         guard let e = d.esfuerzo else { return "Aún sin pulso suficiente" }
-        guard let m = d.meta else { return "\(F.miles(d.pasos)) pasos" }
+        guard let m = d.meta else { return d.receso != nil ? "En receso, sin meta" : "\(F.miles(d.pasos)) pasos" }
         return (e < m.bajo ? "Bajo tu meta de hoy, " : e > m.alto ? "Sobre tu meta de hoy, " : "Dentro de tu meta de hoy, ") + "\(F.n(m.bajo)) a \(F.n(m.alto))"
     }
 
@@ -144,6 +156,7 @@ struct ResumenView: View {
                     Spacer()
                     EstresMini(p: d.estres).frame(width: verEstres == .circulo ? 178 : 196, height: verEstres == .circulo ? 78 : 66)
                 }
+                if let t = Textos.provisorio(d) { Text(t).nota().multilineTextAlignment(.leading) }
                 if !d.estresBase { Text("Calibrando: necesita unos días con el reloj puesto.").nota() }
             }
             .tarjeta()

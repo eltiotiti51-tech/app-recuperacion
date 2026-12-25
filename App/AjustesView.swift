@@ -12,6 +12,11 @@ struct AjustesView: View {
     var body: some View {
         Form {
             Section { NavigationLink("Cómo se ven tus datos", value: Ruta.vistas) }
+            Section("Tú") {
+                NavigationLink(value: Ruta.receso) { LabeledContent("Receso deportivo", value: e.registro.receso(e.hoy) == nil ? "No" : "Sí") }
+                NavigationLink(value: Ruta.sobreMi) { LabeledContent("Sobre mí", value: (e.registro.notas ?? []).isEmpty ? "" : "\(e.registro.notas!.count)") }
+            }
+            AvisosSeccion()
             Section("Tus datos") {
                 DatePicker("Fecha de nacimiento", selection: Binding(
                     get: { Date(timeIntervalSince1970: e.registro.nacimiento ?? Date().timeIntervalSince1970 - 25 * 31556952) },
@@ -45,7 +50,7 @@ struct AjustesView: View {
             Section {
                 if let u = e.respaldo() { ShareLink("Guardar respaldo", item: u) }
                 Button("Cargar respaldo") { respaldo = true }
-            } header: { Text("Respaldo") } footer: { Text("Incluye tu diario, metas y correcciones. Tus datos de Salud siguen en Salud.") }
+            } header: { Text("Respaldo") } footer: { Text("Incluye tu diario, metas, recesos, notas sobre ti y correcciones. Tus datos de Salud siguen en Salud.") }
             Section {
                 if let v = firma.vence { LabeledContent("La app vence", value: F.largo(Cal.dia(v.timeIntervalSince1970)) + ", " + F.hora(v.timeIntervalSince1970)) }
                 LabeledContent("Permiso de Salud", value: firma.estado == .conSalud ? "Incluido" : firma.estado == .sinSalud ? "No incluido" : "No se pudo leer")

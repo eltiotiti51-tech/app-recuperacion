@@ -15,12 +15,13 @@ struct EstresView: View {
                     }
                     EstresDia(p: d.estres).frame(height: 180)
                     Text(Textos.estres(d)).font(.callout)
+                    if let t = Textos.provisorio(d) { Label(t, systemImage: "gauge.medium").font(.footnote).foregroundColor(.sub) }
                 }
                 .tarjeta()
                 Titulo("Cómo se repartió el día")
                 reparto(d)
                 Respirar()
-                Text("Estimado con tu pulso y HRV en reposo, contra tus últimos 14 días con datos. No mide emociones ni diagnostica.").nota().padding(.horizontal, 4)
+                Text("Estimado con tu pulso y HRV en reposo, contra \(d.estresDias.map { "\($0) días" } ?? "tus días") anteriores con datos. No mide emociones ni diagnostica.").nota().padding(.horizontal, 4)
             }
         }
     }

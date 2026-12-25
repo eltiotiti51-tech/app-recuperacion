@@ -30,8 +30,8 @@ struct RecuperacionView: View {
                 }
                 Titulo("Qué la explica")
                 VStack(spacing: 0) {
-                    fila(Textos.hrv(d), d.hrv, "ms", 0, .rec, d.horaHRV.map { "Medida al despertar, \(F.hora($0))." } ?? Textos.respiro(d) ?? "", r) { $0.hrv?.valor }
-                    fila("Pulso en reposo, pesa \(d.hrvMatinal ? 25 : 30) %", d.reposo, "lpm", 0, .rec, "", r) { $0.reposo?.valor }
+                    fila(Textos.hrv(d), d.hrv, "ms", 0, .rec, d.horaHRV.map { "Medida al despertar, \(F.hora($0))." } ?? Textos.respiro(d) ?? "", r) { $0.hrvMatinal == d.hrvMatinal && ($0.hrvMatinal || $0.hrvNoche == true) ? $0.hrv?.valor : nil }
+                    fila("Pulso en reposo, pesa \(d.hrvMatinal ? 25 : 30)\u{00A0}%", d.reposo, "lpm", 0, .rec, "", r) { ($0.noche == nil) == (d.noche == nil) ? $0.reposo?.valor : nil }
                     sueno(d, r)
                     if d.respiracion != nil { fila("Respiración, solo informativa", d.respiracion, "por min", 1, .ten, "", r, ultima: true) { $0.respiracion?.valor } }
                 }
@@ -72,7 +72,7 @@ struct RecuperacionView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Sueño, pesa \(d.hrvMatinal ? 25 : 30) %").font(.subheadline).foregroundColor(.sub)
+                        Text("Sueño, pesa \(d.hrvMatinal ? 25 : 30)\u{00A0}%").font(.subheadline).foregroundColor(.sub)
                         Numero(d.noche.map { F.n($0.puntaje) } ?? "--", "de 100")
                     }
                     Spacer()

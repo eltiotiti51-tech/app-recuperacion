@@ -9,14 +9,14 @@ struct RecuperacionApp: App {
         WindowGroup {
             Raiz().environmentObject(e)
                 .environment(\.locale, Locale(identifier: "es_CL"))
-                .onOpenURL { e.importar($0) }
+                .onOpenURL { if $0.isFileURL { e.importar($0) } }
                 .onChange(of: fase) { if $0 == .active { Task { await e.actualizar() } } }
                 .task { await e.actualizar() }
         }
     }
 }
 
-enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas }
+enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas, receso, sobreMi }
 
 struct Raiz: View {
     @EnvironmentObject var e: Estado
@@ -54,6 +54,8 @@ struct Raiz: View {
                     case .ajustes: AjustesView()
                     case .vistas: VistasView()
                     case .mancuernas: MancuernasView()
+                    case .receso: RecesoView()
+                    case .sobreMi: SobreMiView()
                     }
                 }
             }

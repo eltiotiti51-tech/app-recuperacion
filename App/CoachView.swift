@@ -11,7 +11,9 @@ struct CoachView: View {
     @State private var nueva = ""
     @FocusState private var foco: Bool
 
-    private let ideas = ["¿A qué hora me conviene dormir hoy?", "¿Entreno fuerte o suave hoy?", "¿Qué me está bajando la recuperación?"]
+    private var ideas: [String] {
+        ["¿A qué hora me conviene dormir hoy?", e.registro.receso(e.hoy) == nil ? "¿Entreno fuerte o suave hoy?" : "¿Cómo va mi descanso?", "¿Qué me está bajando la recuperación?"]
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,7 +32,7 @@ struct CoachView: View {
                 Text("Pega tu clave de Google AI Studio. Se guarda solo en el llavero de este iPhone.").font(.callout)
                 SecureField("Clave de Gemini", text: $nueva).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .padding(.horizontal, 16).frame(height: 48).background(Color.pista, in: Capsule())
-                Label("Cada pregunta envía a Google un resumen de tus últimos 14 días: puntajes, HRV, pulso, sueño, entrenamientos y diario.", systemImage: "paperplane").nota()
+                Label("Cada pregunta envía a Google un resumen de tus últimos 14 días: puntajes, HRV, pulso, sueño, entrenamientos, diario y tus notas de Sobre mí, si las dejas encendidas.", systemImage: "paperplane").nota()
                 Label("Con una clave del plan gratis, Google puede revisar y usar lo que envías para mejorar sus productos. Con una de pago, no.", systemImage: "exclamationmark.shield").nota()
                 Button("Aceptar y guardar") { Llavero.gemini = nueva; clave = Llavero.gemini; nueva = "" }
                     .buttonStyle(BotonAncho(c: .coach)).disabled(nueva.trimmingCharacters(in: .whitespaces).count < 20)
