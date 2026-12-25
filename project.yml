@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.1"
-    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "1.2"
+    CURRENT_PROJECT_VERSION: "5"
 targets:
   Recuperacion:
     type: application
@@ -30,7 +30,7 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
-        NSHealthShareUsageDescription: Lee tu pulso, variabilidad cardiaca, sueño y actividad para calcular tu recuperación. Todo se calcula en tu iPhone.
+        NSHealthShareUsageDescription: Lee tu pulso, variabilidad cardiaca, sueño, sesiones de Respirar y actividad para calcular tu recuperación. Todo se calcula en tu iPhone.
         CFBundleDocumentTypes:
           - CFBundleTypeName: Entrenamientos de Hevy (CSV)
             CFBundleTypeRole: Viewer

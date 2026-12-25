@@ -12,7 +12,7 @@ struct Salud {
 
     func pedirPermiso() async throws {
         guard HKHealthStore.isHealthDataAvailable() else { throw Falla.sinSalud }
-        var tipos: Set<HKObjectType> = [HKSeriesType.heartbeat(), HKObjectType.workoutType(), HKCategoryType(.sleepAnalysis)]
+        var tipos: Set<HKObjectType> = [HKSeriesType.heartbeat(), HKObjectType.workoutType(), HKCategoryType(.sleepAnalysis), HKCategoryType(.mindfulSession)]
         Salud.cantidades.forEach { tipos.insert(HKQuantityType($0)) }
         if let n = HKObjectType.characteristicType(forIdentifier: .dateOfBirth) { tipos.insert(n) }
         try await almacen.requestAuthorization(toShare: [], read: tipos)
@@ -41,6 +41,7 @@ struct Salud {
         async let energia = suma(.activeEnergyBurned, .kilocalorie(), desde, DateComponents(day: 1))
         async let sueno = dormido(desde)
         async let entrenos = entrenamientos(desde)
+        async let atencion = respirar(desde)
         async let hrv = variabilidad()
 
         var d = Datos()
@@ -56,6 +57,7 @@ struct Salud {
         d.sueno = try await sueno
         d.entrenos = try await entrenos
         d.hrv = try await hrv
+        d.atencion = await atencion
         d.ordenar()
         return d
     }
@@ -85,6 +87,14 @@ struct Salud {
         let valores = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
         return try await q.result(for: almacen).filter { valores.contains($0.value) }
             .map { Tramo(a: $0.startDate.timeIntervalSince1970, b: $0.endDate.timeIntervalSince1970, v: 1) }
+    }
+
+    /// Sin este permiso todo lo demás sigue funcionando.
+    private func respirar(_ desde: Date) async -> [Tramo] {
+        let q = HKSampleQueryDescriptor(
+            predicates: [.categorySample(type: HKCategoryType(.mindfulSession), predicate: HKQuery.predicateForSamples(withStart: desde, end: nil))],
+            sortDescriptors: [SortDescriptor(\.startDate)])
+        return ((try? await q.result(for: almacen)) ?? []).map { Tramo(a: $0.startDate.timeIntervalSince1970, b: $0.endDate.timeIntervalSince1970, v: 1) }
     }
 
     private func entrenamientos(_ desde: Date) async throws -> [Entreno] {

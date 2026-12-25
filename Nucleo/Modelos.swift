@@ -26,10 +26,12 @@ struct Datos {
     var energia: [Tramo] = []
     var sueno: [Tramo] = []
     var entrenos: [Entreno] = []
+    /// Sesiones de Respirar o Reflexionar.
+    var atencion: [Tramo] = []
 
     mutating func ordenar() {
         for k in [\Datos.pulso, \.reposo, \.respiracion, \.vo2, \.masaMagra, \.peso] { self[keyPath: k].sort { $0.t < $1.t } }
-        for k in [\Datos.pasos, \.energia, \.sueno] { self[keyPath: k].sort { $0.a < $1.a } }
+        for k in [\Datos.pasos, \.energia, \.sueno, \.atencion] { self[keyPath: k].sort { $0.a < $1.a } }
         hrv.sort { $0.t < $1.t }
         entrenos.sort { $0.a < $1.a }
     }

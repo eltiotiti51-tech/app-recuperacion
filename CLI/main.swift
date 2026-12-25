@@ -104,6 +104,23 @@ if args.count < 2 || args[1] == "pruebas" {
         let y = Motor(datos: p, registro: r, sesiones: s, ahora: ahora).calcular().dias.first { $0.dia == x.dia }!
         ver("la lectura de las 05:13 no es la de despertar", y.noche == nil && !y.hrvMatinal && y.hrvNoche == true && y.recuperacion != nil, "noche \(y.noche != nil) matinal \(y.hrvMatinal)")
     }
+    // Meses usando el reloj solo para el gimnasio y hoy la primera noche: esos días no son mañanas para comparar.
+    if let x = res.dias.last(where: { $0.noche?.origen == .detectado }), let n = x.noche {
+        var p = Datos()
+        for k in 1...40 {
+            let t = Cal.inicio(Cal.sumar(x.dia, -2 * k)) + 11.5 * 3600
+            p.pulso += (0..<30).map { Muestra(t: t + Double($0) * 120, v: 95) }
+            p.hrv.append(LecturaHRV(t: t + 900, sdnn: 38 + Double(k % 7) * 3, rmssd: 38 + Double(k % 7) * 3))
+        }
+        p.sueno = [Tramo(a: n.a, b: n.b, v: 1)]
+        for h in 1...6 { p.hrv.append(LecturaHRV(t: n.a + Double(h) * 3600, sdnn: 62, rmssd: 62)) }
+        p.hrv.append(LecturaHRV(t: n.b + 900, sdnn: 203, rmssd: 79))
+        p.atencion = [Tramo(a: n.b + 880, b: n.b + 950, v: 1)]
+        p.ordenar()
+        let y = Motor(datos: p, registro: Registro(), sesiones: [], ahora: n.b + 5000).calcular().dias.first { $0.dia == x.dia }!
+        ver("el gimnasio no cuenta como mañana", !y.hrvMatinal && y.hrvNoche == true && y.hrv?.rango == nil && y.mananas == 1 && y.diasBase == 1 && (50...85).contains(y.recuperacion ?? 0),
+            "rec \(F.n(y.recuperacion ?? 0)) días \(y.diasBase). \(Textos.respiro(y) ?? "sin Respirar"). \(Textos.recuperacion(y))")
+    }
     ver("primera noche sin semana previa", hechas > 10 && bien * 10 >= hechas * 8, "\(bien) de \(hechas)")
     let im = Diario.impacto(res, r)
     for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }

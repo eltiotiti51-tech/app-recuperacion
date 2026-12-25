@@ -184,7 +184,7 @@ struct Vacio: View {
 struct Calibrando: View {
     var dias: Int
     var body: some View {
-        Label("Calibrando: \(dias) de \(Motor.diasCalibrar) días. El puntaje será más confiable cuando se complete.", systemImage: "gauge.medium")
+        Label("Calibrando: \(dias) de \(Motor.diasCalibrar) noches. Mientras tanto el puntaje es provisorio y se queda más cerca del centro.", systemImage: "gauge.medium")
             .font(.footnote).foregroundColor(.sub)
     }
 }

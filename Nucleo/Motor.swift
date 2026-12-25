@@ -151,11 +151,14 @@ struct Motor {
         var hora: [Dia: Double] = [:], lecturasNoche: [Dia: Int] = [:], respiro: [Dia: Muestra] = [:]
         // Sin tope, para mostrar también la lectura que se descarta.
         let todas = datos.hrv.compactMap { l in (usaRMSSD ? l.rmssd : l.sdnn).map { Muestra(t: l.t, v: $0) } }
+        func respirando(_ t: Double) -> Bool { datos.atencion.corte(t - 1800, t + 60) { $0.a }.contains { t <= $0.b + 120 } }
         for d in porDia.keys.sorted() {
             let ini = Cal.inicio(d)
             diaria.append((d, Est.media(porDia[d]!.map { log($0.v) })))
             if let n = dias[d]?.noche {
-                let m = hrv.corte(n.b - 600, n.b + 3600) { $0.t }
+                let cerca = hrv.corte(n.b - 600, n.b + 3600) { $0.t }
+                let r = cerca.filter { respirando($0.t) }
+                let m = r.isEmpty ? Array(cerca) : r
                 if let u = m.last { matinal.append((d, Est.mediana(m.map { log($0.v) }))); hora[d] = u.t }
                 respiro[d] = m.last ?? todas.corte(n.b - 600, n.b + 3600) { $0.t }.last
                 // Con varias lecturas dormido, la mediana no se mueve por una mal tomada.
@@ -164,14 +167,16 @@ struct Motor {
                 if q.count < 3 { q = hrv.corte(n.a, n.b + 3600) { $0.t } }
                 if !q.isEmpty { nocturna.append((d, Est.mediana(q.map { log($0.v) }))) }
             } else {
+                // Varias lecturas de madrugada: tenía puesto el reloj. Una suelta puede ser de cualquier cosa.
                 let q = hrv.corte(ini + 3600, ini + 10 * 3600) { $0.t }
-                if !q.isEmpty { nocturna.append((d, Est.mediana(q.map { log($0.v) }))) }
                 lecturasNoche[d] = q.count
-                // Durmió sin el reloj, pero se lo puso al despertar para respirar.
-                if let m = hrv.corte(ini + 5 * 3600, ini + 13 * 3600, { $0.t }).first,
-                   datos.pulso.corte(ini + 2 * 3600, m.t - 5400, { $0.t }).count < 5 {
+                if q.count >= 3 { nocturna.append((d, Est.mediana(q.map { log($0.v) }))) }
+                // Sin noche, solo una sesión de Respirar dice que la lectura es de recién despierto.
+                // Tomar la primera de la mañana mezclaba los días en que se puso el reloj para el gimnasio.
+                if let m = hrv.corte(ini + 5 * 3600, ini + 13 * 3600, { $0.t }).filter({ respirando($0.t) }).first {
                     matinal.append((d, log(m.v)))
                     hora[d] = m.t
+                    respiro[d] = m
                 }
             }
         }
@@ -241,38 +246,51 @@ struct Motor {
                 r.horaRespiro = x.t
                 r.mananas = salta && !pocas || mDia[d] == nil ? nil : matinal.filter { $0.d <= d && $0.d >= Cal.sumar(d, -150) }.count
             }
+            // Con menos de 5 días parecidos se compara con el resto de las lecturas, que son de día y suelen ser más bajas:
+            // sirve para orientar el puntaje, pero no se muestra como rango habitual.
+            func hrvDe(_ v: Double, _ peso: Double, _ serie: [(d: Dia, v: Double)]) {
+                dias0 = serie.filter { $0.d < d && $0.d >= Cal.sumar(d, -150) }.count
+                if let b = base(serie, antesDe: d, piso: 0.12) {
+                    r.hrv = metrica(v, b, registroLog: true)
+                    partes.append((peso, r.hrv!.z!))
+                } else {
+                    r.hrv = metrica(v, nil)
+                    if let b = base(diaria, antesDe: d, piso: 0.12) { partes.append((peso, metrica(v, b, registroLog: true).z!)) }
+                }
+            }
             if let v = mDia[d], !(buenaNoche && (pocas || salta)) {
-                var b = base(matinal, antesDe: d, piso: 0.12)
-                if (b?.n ?? 0) < Motor.mananasMinimas { b = base(nocturna, antesDe: d, piso: 0.12) ?? base(diaria, antesDe: d, piso: 0.12) ?? b }
-                r.hrv = metrica(exp(v), b, registroLog: true)
+                hrvDe(exp(v), 0.5, pocas ? nocturna : matinal)
                 r.hrvMatinal = true
                 r.horaHRV = hora[d]
-                if let z = r.hrv?.z { partes.append((0.5, z)); dias0 = b!.n }
             } else {
-                let q = (0...2).compactMap { k -> Double? in let x = Cal.sumar(d, -k); return nDia[x] ?? dDia[x] }
+                var q = (0...2).compactMap { nDia[Cal.sumar(d, -$0)] }
+                if q.isEmpty { q = (0...2).compactMap { dDia[Cal.sumar(d, -$0)] } }
                 if !q.isEmpty {
-                    let b = base(nocturna, antesDe: d, piso: 0.12) ?? base(diaria, antesDe: d, piso: 0.12)
-                    r.hrv = metrica(exp(buenaNoche ? nDia[d]! : Est.media(q)), b, registroLog: true)
+                    hrvDe(exp(buenaNoche ? nDia[d]! : Est.media(q)), 0.4, nocturna)
                     r.hrvNoche = buenaNoche
-                    if let z = r.hrv?.z { partes.append((0.4, z)); dias0 = b!.n }
                 }
             }
             if let v = nocheReposo[d], let b = base(serieNoche, antesDe: d, piso: 2), b.n >= Motor.diasMinimos {
                 r.reposo = metrica(v, b)
             } else if let v = reposoSalud[d] {
                 r.reposo = metrica(v, base(serieSalud, antesDe: d, piso: 2))
+            } else if let v = nocheReposo[d] {
+                r.reposo = metrica(v, nil)
             }
             let resto = partes.first?.peso == 0.4 ? 0.3 : 0.25
             if let z = r.reposo?.z { partes.append((resto, -z)) }
+            let hayCuerpo = !partes.isEmpty
             if let n = r.noche { partes.append((resto, (n.puntaje - 75) / 16)) }
             if let v = respDia[d] { r.respiracion = metrica(v, base(serieResp, antesDe: d, piso: 0.4)) }
-            r.diasBase = dias0
+            r.diasBase = min(Motor.diasCalibrar, dias0 + (r.hrvMatinal || buenaNoche ? 1 : 0))
             r.calibrando = dias0 < Motor.diasCalibrar
 
             // Sin noche ni lectura de la mañana no hay con qué decir cómo amaneció.
             let peso = partes.reduce(0) { $0 + $1.peso }
-            if r.noche != nil || r.hrvMatinal || buenaNoche, r.hrv?.z != nil || r.reposo?.z != nil {
-                let z = partes.reduce(0) { $0 + $1.peso * $1.z.entre(-2.5, 2.5) } / peso
+            if r.noche != nil || r.hrvMatinal || buenaNoche, hayCuerpo {
+                // Mientras calibra es prudente: con pocos días parecidos el puntaje se queda más cerca del centro.
+                let confianza = 0.4 + 0.6 * min(1, Double(dias0) / Double(Motor.diasCalibrar))
+                let z = confianza * partes.reduce(0) { $0 + $1.peso * $1.z.entre(-2.5, 2.5) } / peso
                 let rec = (100 * Est.normal((z * 1.3).entre(-1.8, 1.8) + 0.25)).entre(1, 99)
                 r.recuperacion = rec
                 let c = 4 + 0.11 * rec
