@@ -119,7 +119,7 @@ struct WidgetHoy: View {
                 Numero(l.texto, "", 40)
                 Regla(pos: (l.f ?? 0) * 100, c: .esf, bajo: l.banda.map { $0.lowerBound * 100 }, alto: l.banda.map { $0.upperBound * 100 }, marcas: 27, h: 22)
             case .sueno:
-                if let n = d?.noche { Tiempo(m: n.minutos, t: 27); Tira(n: n).frame(height: 22) } else { Numero("--", "", 40, .sub) }
+                if let n = d?.noche { Tiempo(m: n.minutos, t: 27); BarraSueno(n: n, alto: 22) } else { Numero("--", "", 40, .sub) }
             case .estres:
                 Numero(l.texto, "de 3", 40)
                 EstresMini(p: d?.estres ?? []).frame(height: 40)

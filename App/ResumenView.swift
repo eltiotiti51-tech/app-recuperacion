@@ -105,11 +105,11 @@ struct ResumenView: View {
                 if verSueno == .circulo, let n = d.noche {
                     Aro(n.puntaje / 100, lado: 112, color: { _ in .sue }) { Centro(F.n(n.puntaje), "", "de 100", t: 32) }.frame(maxWidth: .infinity)
                     Tiempo(m: n.minutos, t: 22)
-                    Text("\(F.n(n.suficiencia * 100)) % de lo necesario\nDeuda: \(F.duracion(d.deuda ?? 0))").nota()
+                    faltante(n, d)
                 } else if let n = d.noche {
-                    Tira(n: n).frame(height: 28)
+                    BarraSueno(n: n)
                     Tiempo(m: n.minutos, t: 28)
-                    Text("\(F.n(n.suficiencia * 100)) % de lo necesario\nDeuda: \(F.duracion(d.deuda ?? 0))").nota()
+                    faltante(n, d)
                 } else {
                     Numero("--", "", 32, .sub)
                     Text("No hay sueño registrado anoche").nota()
@@ -119,6 +119,14 @@ struct ResumenView: View {
             .frame(maxHeight: .infinity).tarjeta()
         }
         .buttonStyle(.plain).contextMenu { MenuVista(p: .sueno, v: $verSueno) }
+    }
+
+    private func faltante(_ n: Noche, _ d: ResumenDia) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(Textos.metaSueno(n)).font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+            if let x = d.deuda, x >= 30 { Text("Deuda: \(F.duracion(x))").nota() }
+        }
+        .multilineTextAlignment(.leading)
     }
 
     private func esfuerzo(_ d: ResumenDia) -> some View {

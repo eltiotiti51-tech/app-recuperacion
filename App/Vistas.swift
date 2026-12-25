@@ -84,7 +84,11 @@ struct Miniatura: View {
             case .recuperacion, .esfuerzo:
                 Regla(pos: p == .esfuerzo ? 55 : 76, c: p.color, bajo: 50, alto: 88, marcas: 17, h: 24).padding(.horizontal, 12)
             case .sueno:
-                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(p.color).frame(height: 20).padding(.horizontal, 12)
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.pista)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(p.color).frame(width: 48)
+                }
+                .frame(width: 64, height: 20)
             case .estres:
                 HStack(alignment: .bottom, spacing: 4) {
                     ForEach(Array([12, 18, 9, 26, 34, 22, 14].enumerated()), id: \.offset) { _, h in Capsule().fill(p.color).frame(width: 5, height: CGFloat(h)) }

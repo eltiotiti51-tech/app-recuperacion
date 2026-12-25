@@ -165,6 +165,8 @@ if args.count < 2 || args[1] == "pruebas" {
     ver("la creatina avisa hasta marcar que sí", cu(pedir(), "habito-creatina-0") == "20261224 20:30" && cu(pedir(), "habito-cafeina-0") == "20261224 21:00")
     rh.recordatorios = Dictionary(uniqueKeysWithValues: Habito.allCases.map { ($0.rawValue, 1300) }); rh.apagados = nil
     ver("avisos bajo el tope de 64", Plan.crear(res, rh, encendidos: todos, vence: ahora + 5 * 86400, ahora: tarde - 72000).count < 64)
+    func nn(_ m: Double) -> String { Textos.metaSueno(Noche(a: 0, b: m * 60, despierto: [], origen: .salud, minutos: m, eficiencia: 1)) }
+    ver("meta de sueño", nn(370) == "Te faltaron 1 h 50 min" && nn(478) == "Completaste tu noche" && nn(540) == "1 h más de lo que necesitabas")
     let im = Diario.impacto(res, r)
     for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }
     ver("el alcohol baja la recuperación", (im.listos.first { $0.nombre == "Alcohol" }?.diferencia ?? 0) < -5)

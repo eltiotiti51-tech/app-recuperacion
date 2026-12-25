@@ -35,6 +35,7 @@ final class Estado: ObservableObject {
                 registro.recesos = [Receso(desde: Cal.sumar(20261224, -11), hasta: nil, motivo: "lesión")]
                 registro.notas = [Nota(dia: 20261220, texto: "Trabajo de noche los jueves"), Nota(dia: 20261222, texto: "Quiero correr 10 km en marzo")]
             }
+            if ProcessInfo.processInfo.arguments.contains("-corta") { registro.horarios[20261224] = Horario(a: Cal.inicio(20261224) + 7260, b: Cal.inicio(20261224) + 29460) }
             resultado = Motor(datos: d, registro: registro, sesiones: s, ahora: ahora).calcular()
             return
         }

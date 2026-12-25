@@ -212,6 +212,31 @@ struct Semana: View {
     }
 }
 
+/// Lo dormido contra lo que hacía falta. El largo completo es la meta; si se durmió de más, una marca la muestra.
+struct BarraSueno: View {
+    var n: Noche, alto: CGFloat = 26, meta = ""
+    var body: some View {
+        let sobra = n.minutos > n.necesidad + 15, tope = max(1, sobra ? n.minutos : n.necesidad), r = min(9, alto * 0.36)
+        VStack(spacing: 5) {
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: r, style: .continuous).fill(Color.pista)
+                    RoundedRectangle(cornerRadius: r, style: .continuous).fill(Color.sue).frame(width: max(alto * 0.5, g.size.width * min(1, n.minutos / tope)))
+                    if sobra { Capsule().fill(Color.primary).frame(width: 3, height: alto + 8).offset(x: g.size.width * n.necesidad / tope - 1.5) }
+                }
+            }
+            .frame(height: alto)
+            HStack {
+                Text("0 h")
+                Spacer()
+                Text(sobra ? F.duracion(n.minutos) : meta + F.duracion(n.necesidad))
+            }
+            .font(.caption).foregroundColor(.sub).lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("Dormiste \(F.duracion(n.minutos)) de \(F.duracion(n.necesidad))")
+    }
+}
+
 /// La noche de un vistazo: tramos dormido y ratos despierto.
 struct Tira: View {
     var n: Noche

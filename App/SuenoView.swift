@@ -34,9 +34,20 @@ struct SuenoView: View {
                 }
                 .frame(maxWidth: .infinity).padding(.top, 4)
             } else {
-                Portada(v: F.n(n.puntaje), u: "de 100", palabra: F.duracion(n.minutos), c: .sue)
+                HStack(alignment: .lastTextBaseline, spacing: 8) {
+                    Tiempo(m: n.minutos, t: 46)
+                    Text("de \(F.duracion(n.necesidad))").font(.system(.title3, design: .rounded).weight(.semibold)).foregroundColor(.sub).lineLimit(1).minimumScaleFactor(0.7)
+                }
             }
-            Tira(n: n).frame(height: 44)
+            BarraSueno(n: n, alto: 34, meta: "Necesitabas ")
+            (Text(Textos.metaSueno(n) + ". ").bold() + Text("Puntaje: \(F.n(n.puntaje)) de 100.").foregroundColor(.sub)).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Raya()
+            HStack {
+                Text("Tu noche, hora a hora").font(.callout.weight(.semibold))
+                Spacer()
+                if !n.despierto.isEmpty { HStack(spacing: 5) { RoundedRectangle(cornerRadius: 3).fill(Color.mal).frame(width: 11, height: 11); Text("Despierto").nota() } }
+            }
+            Tira(n: n).frame(height: 24)
             HStack {
                 Text(F.hora(n.a))
                 Spacer()

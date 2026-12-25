@@ -31,6 +31,14 @@ enum Textos {
         return s + "Quedó guardado. Contará para el puntaje cuando juntes \(Motor.mananasMinimas) mañanas para comparar; llevas \(min(n, Motor.mananasMinimas))."
     }
 
+    /// Lo que faltó o sobró contra la meta de la noche.
+    static func metaSueno(_ n: Noche) -> String {
+        let x = n.minutos.rounded() - n.necesidad.rounded()
+        if x < -10 { return "Te faltaron \(F.duracion(-x))" }
+        if x <= 15 { return "Completaste tu noche" }
+        return "\(F.duracion(x)) más de lo que necesitabas"
+    }
+
     /// Explica por qué no hay noche, para saber si faltó el reloj o la sincronización.
     static func sinNoche(_ d: ResumenDia) -> String {
         guard let n = d.lecturas, n > 0, let t = d.ultimaLectura else { return "No ha llegado pulso del reloj desde anoche. Si dormiste con él, déjalo cerca del iPhone unos minutos y desliza el Resumen hacia abajo." }
