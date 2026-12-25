@@ -145,7 +145,7 @@ if args.count < 2 || args[1] == "pruebas" {
     let todos: Set<String> = ["dormir", "manana", "renovar"]
     let pl = Plan.crear(res, encendidos: todos, vence: ahora + 7 * 86400, ahora: ahora)
     func cu(_ i: String) -> String { pl.first { $0.id == i }.map { "\(Cal.dia($0.t)) \(F.hora($0.t))" } ?? "no" }
-    ver("avisos a la hora que toca", cu("dormir-0") == "no" && cu("dormir-1").hasPrefix("20261225 00:") && cu("manana-0") == "no" && cu("manana-1").hasPrefix("20261225 0") && cu("renovar-2") == "20261229 12:00" && Set(pl.map(\.id)).isSubset(of: Set(Plan.ids)), "dormir \(cu("dormir-1")) mañana \(cu("manana-1")) renovar \(cu("renovar-2"))")
+    ver("avisos a la hora que toca", cu("dormir-0") == "no" && cu("dormir-1").hasPrefix("20261225 00:") && cu("manana-0") == "no" && cu("manana-1").hasPrefix("20261225 1") && cu("renovar-2") == "20261229 12:00" && Set(pl.map(\.id)).isSubset(of: Set(Plan.ids)), "dormir \(cu("dormir-1")) mañana \(cu("manana-1")) renovar \(cu("renovar-2"))")
     let pl0 = Plan.crear(nil, encendidos: ["manana", "dormir"], vence: nil, ahora: ahora)
     ver("avisos sin historia", pl0.first?.id == "manana-1" && F.hora(pl0[0].t) == "11:15" && !pl0.contains { $0.id.hasPrefix("dormir") })
     let im = Diario.impacto(res, r)
