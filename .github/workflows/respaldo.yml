@@ -1,0 +1,25 @@
+name: Respaldo
+# Copia los instaladores ya compilados a una rama, para poder guardarlos fuera de GitHub.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/respaldo.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          mkdir s && cd s
+          gh run download 51851831773 -R "$R" -n Zenit -D Zenit
+          gh run download 51677244640 -R "$R" -n SideStore-corregido -D SideStore
+          gh run download 51666662605 -R "$R" -n Para-el-PC -D Para-el-PC
+          find . -type f -exec sha256sum {} + | tee sumas.txt
+          git init -q -b salida-respaldo && git add -A
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Instaladores"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$R" salida-respaldo
