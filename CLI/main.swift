@@ -67,6 +67,7 @@ if args.count < 2 || args[1] == "pruebas" {
         ver("detenido a tiempo no se toca", Entrenos.cierre(a, a + 90 * 60, serie(90) { _ in 135 }, reposo: 55) == nil)
         ver("una pausa larga en medio no lo corta", Entrenos.cierre(a, a + 200 * 60, serie(200) { (90..<130).contains($0) ? 75 : 135 }, reposo: 55) == nil)
         ver("vuelta a la calma corta no se corta", Entrenos.cierre(a, a + 95 * 60, serie(95) { $0 < 80 ? 135 : 85 }, reposo: 55) == nil)
+        ver("terminar pedaleando suave no se corta", Entrenos.cierre(a, a + 124 * 60, serie(124) { $0 < 57 ? 142 : 106 }, reposo: 52) == nil)
         let dia = Entrenos.cierre(a, a + 29 * 3600, serie(300) { $0 < 80 ? 118 : 70 }, reposo: 55)
         ver("abierto más de un día", dia.map { abs($0 - a - 80 * 60) <= 600 } ?? false)
         ver("pausa que nadie retomó", Entrenos.fin(a + 9000, eventos: [(a + 100, true), (a + 160, false), (a + 5000, true), (a + 5600, true)]) == a + 5000)
@@ -249,6 +250,20 @@ if args.count < 2 || args[1] == "pruebas" {
     let im = Diario.impacto(res, r)
     for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }
     ver("el alcohol baja la recuperación", (im.listos.first { $0.nombre == "Alcohol" }?.diferencia ?? 0) < -5)
+    var rd = r
+    rd.habitos[hoyDemo] = Habitos(alcohol: false, cafeina: 1, pantalla: 20, creatina: true)
+    rd.apagados = [.suplementos]
+    rd.notas = [Nota(dia: hoyDemo, texto: "secreto")]
+    let env = EnvioDomo(res, rd, hoy: hoyDemo), envio = String(decoding: try JSONEncoder().encode(env), as: UTF8.self)
+    let ultimo = env.dias.last!, dormido: Int? = res.hoy?.noche.map { Int($0.minutos.rounded()) }
+    let anotado = ultimo.creatina == true && ultimo.suplementos == nil && ultimo.cafeina == 1 && ultimo.pantalla == 20 && ultimo.alcohol == false
+    ver("a Domo va hoy con lo anotado", ultimo.fecha == "2026-12-24" && anotado && ultimo.sueno == dormido)
+    ver("a Domo no va lo que no sigues", env.dias.count <= EnvioDomo.ventana && !env.seguidos.contains("suplementos"))
+    let campos = Set(Mirror(reflecting: env).children.compactMap(\.label)), porDia = Set(Mirror(reflecting: ultimo).children.compactMap(\.label))
+    let acordado: Set<String> = ["fecha", "sueno", "entreno", "receso", "creatina", "suplementos", "alcohol", "salida", "cafeina", "pantalla"]
+    ver("a Domo solo va lo acordado", campos == ["necesidad", "despierta", "seguidos", "metaEntrenar", "dias"] && porDia == acordado && !envio.contains("secreto"))
+    ver("a Domo va la hora de despertar desde la medianoche", env.despierta == res.habitualDespertar.map { (Int($0.rounded()) + 1080) % 1440 } && (240...900).contains(env.necesidad), "\(env.despierta ?? -1), \(env.necesidad)")
+    ver("sin datos solo va hoy", EnvioDomo(Resultado(), Registro(), hoy: hoyDemo).dias.map(\.fecha) == ["2026-12-24"])
     ver("sin datos no se cae", Motor(datos: Datos(), registro: Registro(), sesiones: [], ahora: ahora).calcular().hoy?.recuperacion == nil)
     let j = try JSONDecoder().decode(Resultado.self, from: JSONEncoder().encode(res))
     ver("se puede guardar", j.dias.count == res.dias.count)

@@ -6,7 +6,15 @@ import WidgetKit
 final class Estado: ObservableObject {
     @Published private(set) var resultado: Resultado?
     @Published private(set) var sesiones: [Sesion] = []
-    @Published var registro: Registro { didSet { if !demo { Archivo.guardar(registro, "registro.json") } } }
+    @Published var registro: Registro {
+        didSet {
+            guard !demo else { return }
+            Archivo.guardar(registro, "registro.json")
+            if registro.habitos != oldValue.habitos || registro.apagados != oldValue.apagados || registro.recesos != oldValue.recesos || registro.metas != oldValue.metas {
+                Domo.pronto(resultado, registro, hoy: hoy)
+            }
+        }
+    }
     @Published private(set) var cargando = false
     @Published var aviso: Aviso?
     @Published var reemplazo: Reemplazo?
@@ -102,6 +110,9 @@ final class Estado: ObservableObject {
             Archivo.guardar(r, "resultado.json")
             publicar()
             await Avisos.programar(r, registro)
+            // Con la app abierta no se espera la red; en segundo plano sí, o el iPhone la corta antes.
+            let envio = Task { await Domo.enviar(r, registro, hoy: hoy) }
+            if UIApplication.shared.applicationState == .background { await envio.value }
         }
     }
 

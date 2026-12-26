@@ -22,25 +22,36 @@ enum Archivo {
     }
 }
 
-/// La clave de Gemini va en el llavero del iPhone.
+/// Las claves de Gemini y de Domo van en el llavero del iPhone.
 enum Llavero {
-    private static let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                              kSecAttrService as String: "recuperacion", kSecAttrAccount as String: "gemini"]
-
     static var gemini: String? {
-        get {
-            var q = base, r: AnyObject?
-            q[kSecReturnData as String] = true
-            guard SecItemCopyMatching(q as CFDictionary, &r) == errSecSuccess, let d = r as? Data else { return nil }
-            return String(data: d, encoding: .utf8)
-        }
-        set {
-            SecItemDelete(base as CFDictionary)
-            guard let v = newValue?.trimmingCharacters(in: .whitespacesAndNewlines), !v.isEmpty else { return }
-            var q = base
-            q[kSecValueData as String] = Data(v.utf8)
-            q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            SecItemAdd(q as CFDictionary, nil)
-        }
+        get { leer("gemini") }
+        set { guardar("gemini", newValue, kSecAttrAccessibleWhenUnlockedThisDeviceOnly) }
+    }
+
+    /// También se lee en segundo plano, con el teléfono bloqueado.
+    static var domo: String? {
+        get { leer("domo") }
+        set { guardar("domo", newValue, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly) }
+    }
+
+    private static func base(_ cuenta: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "recuperacion", kSecAttrAccount as String: cuenta]
+    }
+
+    private static func leer(_ cuenta: String) -> String? {
+        var q = base(cuenta), r: AnyObject?
+        q[kSecReturnData as String] = true
+        guard SecItemCopyMatching(q as CFDictionary, &r) == errSecSuccess, let d = r as? Data else { return nil }
+        return String(data: d, encoding: .utf8)
+    }
+
+    private static func guardar(_ cuenta: String, _ valor: String?, _ acceso: CFString) {
+        SecItemDelete(base(cuenta) as CFDictionary)
+        guard let v = valor?.trimmingCharacters(in: .whitespacesAndNewlines), !v.isEmpty else { return }
+        var q = base(cuenta)
+        q[kSecValueData as String] = Data(v.utf8)
+        q[kSecAttrAccessible as String] = acceso
+        SecItemAdd(q as CFDictionary, nil)
     }
 }

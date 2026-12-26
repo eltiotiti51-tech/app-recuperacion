@@ -15,7 +15,7 @@ enum Entrenos {
     /// Hora en que el pulso volvió a la calma, cuando el entrenamiento siguió abierto. Nulo si no hay que corregir.
     static func cierre(_ a: Double, _ b: Double, _ pulso: [Muestra], reposo: Double) -> Double? {
         guard b - a >= 75 * 60 else { return nil }
-        let q = pulso.corte(a, min(b, a + 24 * 3600)) { $0.t }
+        let q = Array(pulso.corte(a, min(b, a + 24 * 3600)) { $0.t })
         let n = Int(((min(b, a + 24 * 3600) - a) / ventana).rounded(.up))
         let medias = (0..<n).map { i -> Double? in
             let v = q.corte(a + Double(i) * ventana, a + Double(i + 1) * ventana - 0.001) { $0.t }.map(\.v)
@@ -35,7 +35,9 @@ enum Entrenos {
         } else {
             guard let j = activo.lastIndex(of: true) else { return nil }
             limite = a + Double(j + 1) * ventana
-            guard b - limite >= 1200, medias[(j + 1)...].compactMap({ $0 }).count >= 2 else { return nil }
+            // Un tramo suave al final sigue siendo ejercicio: solo se corta si el pulso volvió de verdad a la calma.
+            let cola = medias[(j + 1)...].compactMap { $0 }
+            guard b - limite >= 1200, cola.count >= 2, Est.media(cola) < reposo + 0.45 * (ref - reposo) else { return nil }
         }
         return q.last { $0.t <= limite && $0.v >= corte }?.t
     }

@@ -95,7 +95,7 @@ struct Bienvenida: View {
             Text("Tu recuperación, con tu Apple Watch").font(.largeTitle.bold())
             VStack(alignment: .leading, spacing: 16) {
                 Label("Lee tu pulso, HRV, sueño y actividad desde Salud.", systemImage: "applewatch")
-                Label("Todo se calcula en tu iPhone. Nada se envía, salvo lo que le preguntes al coach.", systemImage: "lock.fill")
+                Label("Todo se calcula en tu iPhone. Nada se envía, salvo lo que le preguntes al coach y, si conectas Domo, tu diario y tus horas de sueño.", systemImage: "lock.fill")
                 Label("Las primeras semanas se calibra con tus datos.", systemImage: "gauge.medium")
             }
             .foregroundColor(.sub)
