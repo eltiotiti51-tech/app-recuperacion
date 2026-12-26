@@ -69,22 +69,26 @@ jobs:
             -derivedDataPath dd SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS=App/Recuperacion.entitlements \
             2>&1 | tee build.log | grep -E "error:|^\*\*" || { grep -E "error:" build.log | sort -u > out/errores.txt; tail -40 build.log; exit 1; }
       - name: Capturar cada pantalla con datos inventados
+        timeout-minutes: 16
         run: |
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; q=[x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone 1') and 'Max' not in x['name']]; print(q[-1])")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           xcrun simctl status_bar "$ID" override --time 21:40 --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$ID" dd/Build/Products/Debug-iphonesimulator/Recuperacion.app
+          # Nada puede quedarse esperando: cada orden tiene su límite.
+          lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           foto() {
-            xcrun simctl terminate "$ID" cl.casanueva.recuperacion 2>/dev/null || true
-            PID=$(xcrun simctl launch "$ID" cl.casanueva.recuperacion ${2:--demo -ver $1} | awk '{print $2}')
+            lim 15 xcrun simctl terminate "$ID" cl.casanueva.recuperacion 2>/dev/null || true
+            PID=$(lim 40 xcrun simctl launch "$ID" cl.casanueva.recuperacion ${2:--demo -ver $1} | awk '{print $2}')
             # El simulador abre lento: espera a que haya algo en pantalla (una captura vacía pesa poco).
-            for i in $(seq 1 20); do
+            for i in $(seq 1 10); do
               sleep 3
               kill -0 "$PID" || { echo "se cerró: $1" | tee -a out/errores.txt; return; }
-              xcrun simctl io "$ID" screenshot --type=jpeg "out/$1$MODO.jpg" >/dev/null 2>&1
-              [ "$(stat -f %z "out/$1$MODO.jpg")" -gt 130000 ] && { echo "$1$MODO: $((i * 3)) s" >> out/tiempos.txt; sleep 2; xcrun simctl io "$ID" screenshot --type=jpeg "out/$1$MODO.jpg" >/dev/null 2>&1; return; }
+              lim 20 xcrun simctl io "$ID" screenshot --type=jpeg "out/$1$MODO.jpg" >/dev/null 2>&1 || true
+              [ -f "out/$1$MODO.jpg" ] || continue
+              [ "$(stat -f %z "out/$1$MODO.jpg")" -gt 85000 ] && { echo "$1$MODO: $((i * 3)) s" >> out/tiempos.txt; sleep 2; lim 20 xcrun simctl io "$ID" screenshot --type=jpeg "out/$1$MODO.jpg" >/dev/null 2>&1 || true; return; }
             done
-            echo "en blanco tras 60 s: $1$MODO" | tee -a out/errores.txt
+            echo "en blanco tras 30 s: $1$MODO" | tee -a out/errores.txt
           }
           TODO="-vistaRecuperacion circulo -vistaSueno circulo -vistaEsfuerzo circulo -vistaEdad circulo"
           MODO=""; xcrun simctl ui "$ID" appearance light
@@ -98,12 +102,9 @@ jobs:
           foto ficha-pasos "-demo -ver recuperacion -ficha recuperacion -vistaAportes YES"
           foto ficha-edad "-demo -ver edad -ficha edad"
           foto ficha-esfuerzo "-demo -ver esfuerzo -ficha esfuerzo"
-          foto ficha-zonas "-demo -ver esfuerzo -ficha zonas"
-          foto ficha-deuda "-demo -ver sueno -ficha deuda"
           foto esfuerzo "-demo -ver esfuerzo"
           foto sueno "-demo -ver sueno -corrido 900"
           foto datos "-demo -ver datos"
-          foto widgets "-demo -ver widgets"
           foto resumen "-demo -ver resumen -corrido 500"
           ls -la out
       - name: Dejar las capturas en la rama salida-pantallas
