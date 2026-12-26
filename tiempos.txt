@@ -1,0 +1,10 @@
+esfuerzo: 3 s
+semana: 9 s
+semana-oscuro: 6 s
+mes-oscuro: 3 s
+mes-abajo-oscuro: 3 s
+semestre-oscuro: 3 s
+ano-oscuro: 3 s
+detalle-oscuro: 6 s
+todos-oscuro: 3 s
+ajustes-oscuro: 3 s
