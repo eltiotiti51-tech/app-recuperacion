@@ -227,7 +227,7 @@ if args.count < 2 || args[1] == "pruebas" {
     func cu(_ q: [Plan.Item], _ i: String) -> String { q.first { $0.id == i }.map { "\(Cal.dia($0.t)) \(F.hora($0.t))" } ?? "no" }
     let horas = ["respirar-1", "cargar-1", "dormir-1", "diario-0", "diario-1", "renovar-2"].map { "\($0) \(cu(pl, $0))" }.joined(separator: ", ")
     ver("avisos a la hora que toca", cu(pl, "dormir-0") == "no" && cu(pl, "dormir-1").hasPrefix("20261225 00:") && cu(pl, "cargar-1").hasPrefix("20261224 2") && cu(pl, "respirar-0") == "no"
-        && cu(pl, "respirar-1").hasPrefix("20261225 09:") && cu(pl, "diario-0") == "no" && cu(pl, "diario-1") == "20261225 21:30" && cu(pl, "renovar-2") == "20261229 12:00" && Set(pl.map(\.id)).isSubset(of: Set(Plan.ids)), horas)
+        && pl.first { $0.id == "respirar-1" }.map { abs($0.t - (Cal.inicio(20261225) - 6 * 3600 + (res.habitualDespertar ?? 0) * 60)) < 1 } == true && cu(pl, "diario-0") == "no" && cu(pl, "diario-1") == "20261225 21:30" && cu(pl, "renovar-2") == "20261229 12:00" && Set(pl.map(\.id)).isSubset(of: Set(Plan.ids)), horas)
     let pl0 = Plan.crear(nil, encendidos: todos, vence: nil, ahora: ahora)
     ver("avisos sin historia", cu(pl0, "respirar-1") == "20261225 10:00" && cu(pl0, "cargar-0") == "no" && cu(pl0, "cargar-1") == "20261224 23:00" && cu(pl0, "dormir-1") == "no")
     ver("hora de respirar elegida", cu(Plan.crear(res, encendidos: ["respirar"], despertar: 8 * 60 + 30, vence: nil, ahora: ahora), "respirar-1") == "20261225 08:30")
