@@ -11,6 +11,11 @@ struct Entreno: Codable {
     var b: Double
     var nombre: String
     var fuerza: Bool
+    var km: Double?
+    /// Con qué se grabó: Apple Watch, Strava, Hevy.
+    var origen: String?
+    /// Siguió abierto después de terminar y el final ya está corregido.
+    var abierto: Bool?
 }
 
 struct Datos {
@@ -220,6 +225,11 @@ struct Actividad: Codable, Identifiable {
     var estimado: Bool
     var fuerza: Bool
     var tonelaje: Double?
+    // Opcionales, para seguir leyendo lo guardado por versiones anteriores.
+    var zonas: [Double]?
+    var km: Double?
+    var origen: String?
+    var abierto: Bool?
 }
 
 struct ResumenDia: Codable, Identifiable {

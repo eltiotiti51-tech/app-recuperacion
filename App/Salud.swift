@@ -7,7 +7,7 @@ struct Salud {
 
     static let cantidades: [HKQuantityTypeIdentifier] = [
         .heartRate, .heartRateVariabilitySDNN, .restingHeartRate, .respiratoryRate, .vo2Max,
-        .stepCount, .activeEnergyBurned, .leanBodyMass, .bodyMass, .height
+        .distanceCycling, .distanceWalkingRunning, .stepCount, .activeEnergyBurned, .leanBodyMass, .bodyMass, .height
     ]
 
     func pedirPermiso() async throws {
@@ -100,10 +100,28 @@ struct Salud {
     private func entrenamientos(_ desde: Date) async throws -> [Entreno] {
         let q = HKSampleQueryDescriptor(predicates: [.workout(HKQuery.predicateForSamples(withStart: desde, end: nil))],
                                         sortDescriptors: [SortDescriptor(\.startDate)])
-        return try await q.result(for: almacen).map {
-            let (n, f) = Salud.nombre($0.workoutActivityType)
-            return Entreno(a: $0.startDate.timeIntervalSince1970, b: $0.endDate.timeIntervalSince1970, nombre: n, fuerza: f)
+        return try await q.result(for: almacen).map { w in
+            let (n, f) = Salud.nombre(w.workoutActivityType)
+            let b = w.endDate.timeIntervalSince1970
+            let eventos = (w.workoutEvents ?? []).compactMap { e -> (t: Double, pausa: Bool)? in
+                switch e.type {
+                case .pause, .motionPaused: return (e.dateInterval.start.timeIntervalSince1970, true)
+                case .resume, .motionResumed: return (e.dateInterval.start.timeIntervalSince1970, false)
+                default: return nil
+                }
+            }
+            let fin = Entrenos.fin(b, eventos: eventos)
+            let metros = [HKQuantityTypeIdentifier.distanceCycling, .distanceWalkingRunning].compactMap { id in
+                w.statistics(for: HKQuantityType(id))?.sumQuantity()?.doubleValue(for: .meter())
+            }.max()
+            return Entreno(a: w.startDate.timeIntervalSince1970, b: fin, nombre: n, fuerza: f, km: metros.flatMap { $0 >= 100 ? $0 / 1000 : nil },
+                           origen: Salud.origen(w.sourceRevision), abierto: fin < b ? true : nil)
         }
+    }
+
+    /// El nombre del reloj suele llevar el de su dueño, por eso no se usa tal cual.
+    private static func origen(_ s: HKSourceRevision) -> String {
+        s.productType?.hasPrefix("Watch") == true ? "Apple Watch" : s.source.name
     }
 
     private static func nombre(_ t: HKWorkoutActivityType) -> (String, Bool) {

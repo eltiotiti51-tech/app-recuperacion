@@ -9,7 +9,7 @@ struct SuenoView: View {
     var body: some View {
         Pantalla(t: "Sueño", sub: "Noche del \(Cal.sumar(e.hoy, -1) % 100) al \(e.hoy % 100) de \(F.meses[e.hoy / 100 % 100 - 1])") {
             if let r = e.resultado, let d = e.dia {
-                if let n = d.noche { noche(n, d); signos(d); detalle(n) } else { sinNoche(d) }
+                if let n = d.noche { resumen(n, d); noche(n, d); signos(d); detalle(n) } else { sinNoche(d) }
                 deuda(d, r)
                 Titulo("Últimas 7 noches")
                 Noches7(dias: Array(r.dias.suffix(7))).frame(height: 194).tarjeta()
@@ -25,23 +25,60 @@ struct SuenoView: View {
         }
     }
 
+    private func resumen(_ n: Noche, _ d: ResumenDia) -> some View {
+        let despierto = n.despierto.reduce(0) { $0 + $1.b - $1.a } / 60, q = n.inquietos?.count ?? 0
+        func signo(_ t: Signo.Tipo) -> Signo? { d.signos?.first { $0.tipo == t } }
+        let media = e.resultado?.media { $0.noche?.puntaje }
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
+                if vista == .circulo {
+                    Aro(n.puntaje / 100, lado: 118, marca: media.map { $0 / 100 }, color: { _ in .sue }) { Centro(F.n(n.puntaje), "", "de 100", t: 36) }
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(Textos.titularSueno(n)).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                    if vista != .circulo {
+                        HStack(alignment: .lastTextBaseline, spacing: 8) {
+                            Tiempo(m: n.minutos, t: 46)
+                            Text("de \(F.duracion(n.necesidad))").font(.system(.title3, design: .rounded).weight(.semibold)).foregroundColor(.sub).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                    }
+                    Text(Textos.resumenSueno(n)).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if vista == .circulo, let media { Leyenda("Tu promedio de 30 días: \(F.n(media)) de 100", .coach) }
+            Raya()
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .topLeading), count: 3), alignment: .leading, spacing: 16) {
+                dato("Despertares", "\(n.despierto.count)", "", despierto >= 1 ? "\(F.duracion(despierto)) en total" : q > 0 ? "\(q) \(q == 1 ? "rato inquieto" : "ratos inquietos")" : "ninguno marcado")
+                dato("Regularidad", n.regularidad.map { F.n($0 * 100) } ?? "--", n.regularidad == nil ? "" : "%", n.regularidad == nil ? "con 3 noches" : "de tus horarios")
+                dato("Pulso", signo(.pulso), "lpm", 0, n.pulsoMedio)
+                dato("Variabilidad", signo(.hrv), "ms", 0, nil)
+                dato("Respiración", signo(.respiracion), "rpm", 1, nil)
+                dato("Eficiencia", F.n(n.eficiencia * 100), "%", "del tiempo en cama")
+            }
+        }
+        .tarjeta()
+    }
+
+    private func dato(_ n: String, _ s: Signo?, _ u: String, _ dec: Int, _ otro: Double?) -> some View {
+        let v = s?.valor ?? otro
+        return dato(n, v.map { F.n($0, dec) } ?? "--", v == nil ? "" : u, s.map(Textos.breve) ?? (v == nil ? "sin lecturas" : "calibrando"), s?.cansancio == true ? .esf : .sue)
+    }
+
+    private func dato(_ n: String, _ v: String, _ u: String, _ d: String, _ c: Color = .sue) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(n).font(.footnote).foregroundColor(.sub).lineLimit(1).minimumScaleFactor(0.8)
+            Numero(v, u, 22)
+            Text(d).font(.caption).foregroundColor(c).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
     private func noche(_ n: Noche, _ d: ResumenDia) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            if vista == .circulo {
-                let m = e.resultado?.media { $0.noche?.puntaje }
-                VStack(spacing: 14) {
-                    Aro(n.puntaje / 100, lado: 220, marca: m.map { $0 / 100 }, color: { _ in .sue }) { Centro(F.n(n.puntaje), "", F.duracion(n.minutos), t: 64) }
-                    if let m { Leyenda("Tu promedio de 30 días: \(F.n(m)) de 100", .coach) }
-                }
-                .frame(maxWidth: .infinity).padding(.top, 4)
-            } else {
-                HStack(alignment: .lastTextBaseline, spacing: 8) {
-                    Tiempo(m: n.minutos, t: 46)
-                    Text("de \(F.duracion(n.necesidad))").font(.system(.title3, design: .rounded).weight(.semibold)).foregroundColor(.sub).lineLimit(1).minimumScaleFactor(0.7)
-                }
-            }
             BarraSueno(n: n, alto: 34, meta: "Necesitabas ")
-            (Text(Textos.metaSueno(n) + ". ").bold() + Text(Textos.puntajeSueno(n)).foregroundColor(.sub)).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Text(Textos.puntajeSueno(n)).nota()
             Raya()
             HStack {
                 Text("Tu noche, hora a hora").font(.callout.weight(.semibold))

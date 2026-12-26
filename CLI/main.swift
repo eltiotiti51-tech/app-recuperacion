@@ -27,7 +27,7 @@ func mostrar(_ r: Resultado, _ n: Int) {
         let e = d.estres.compactMap(\.valor)
         t += " | esf \(d.esfuerzo.map { F.n($0, 1) } ?? "--") z \(d.zonas.map { F.n($0) }.joined(separator: "/")) pasos \(F.miles(d.pasos)) deuda \(d.deuda.map { F.duracion($0) } ?? "--")"
         if !e.isEmpty { t += " estres \(F.n(Est.media(e), 1)) max \(F.n(e.max()!, 1))" }
-        for a in d.actividades { t += "\n      \(a.nombre) \(F.duracion((a.b - a.a) / 60)) esf \(F.n(a.esfuerzo, 1))\(a.estimado ? "~" : "") pulso \(a.pulso.map { F.n($0) } ?? "--") \(a.tonelaje.map { F.miles($0) + " kg" } ?? "")" }
+        for a in d.actividades { t += "\n      \(a.nombre) \(F.duracion((a.b - a.a) / 60)) esf \(F.n(a.esfuerzo, 1))\(a.estimado ? "~" : "") pulso \(a.pulso.map { F.n($0) } ?? "--") \(a.tonelaje.map { F.miles($0) + " kg" } ?? "")\(a.abierto == true ? " CORREGIDO" : "") \(Textos.zonas(a.zonas ?? []))" }
         print(t)
     }
     print("máximo", F.n(r.pulsoMaximo), "rango", r.rangoRecuperacion.map { "\(F.n($0.bajo))-\(F.n($0.alto))" } ?? "--", "necesidad", F.duracion(r.necesidadHoy), "dormir", r.dormirCerca.map(F.horaNoche) ?? "--")
@@ -57,6 +57,31 @@ if args.count < 2 || args[1] == "pruebas" {
         r.mancuernas[s[0].clave("Press (Mancuerna)")] = true
         ver("una sola mancuerna cuenta doble", s[0].tonelaje(r) == 600 + 150 + 400)
     } catch { ver("CSV", false, "\(error)") }
+    do {
+        // Entrenamientos sin detener y repetidos.
+        let a = 1_800_000_000.0
+        func serie(_ min: Int, _ f: (Int) -> Double) -> [Muestra] { (0..<min).map { Muestra(t: a + Double($0) * 60, v: f($0)) } }
+        let olvidado = serie(180) { $0 < 80 ? 135 : 72 }
+        let c = Entrenos.cierre(a, a + 180 * 60, olvidado, reposo: 55)
+        ver("sin detener: cierra al bajar el pulso", c.map { abs($0 - a - 80 * 60) <= 600 } ?? false, c.map { F.n(($0 - a) / 60) } ?? "nulo")
+        ver("detenido a tiempo no se toca", Entrenos.cierre(a, a + 90 * 60, serie(90) { _ in 135 }, reposo: 55) == nil)
+        ver("una pausa larga en medio no lo corta", Entrenos.cierre(a, a + 200 * 60, serie(200) { (90..<130).contains($0) ? 75 : 135 }, reposo: 55) == nil)
+        ver("vuelta a la calma corta no se corta", Entrenos.cierre(a, a + 95 * 60, serie(95) { $0 < 80 ? 135 : 85 }, reposo: 55) == nil)
+        let dia = Entrenos.cierre(a, a + 29 * 3600, serie(300) { $0 < 80 ? 118 : 70 }, reposo: 55)
+        ver("abierto más de un día", dia.map { abs($0 - a - 80 * 60) <= 600 } ?? false)
+        ver("pausa que nadie retomó", Entrenos.fin(a + 9000, eventos: [(a + 100, true), (a + 160, false), (a + 5000, true), (a + 5600, true)]) == a + 5000)
+        ver("pausa retomada", Entrenos.fin(a + 9000, eventos: [(a + 100, true), (a + 160, false)]) == a + 9000)
+        let u = Entrenos.unir([Entreno(a: a, b: a + 3600, nombre: "Bicicleta", fuerza: false, km: 20, origen: "Strava"), Entreno(a: a + 60, b: a + 3900, nombre: "Bicicleta", fuerza: false, origen: "Apple Watch"),
+                               Entreno(a: a + 9000, b: a + 12000, nombre: "Bicicleta", fuerza: false, origen: "Strava")])
+        ver("misma salida en dos aplicaciones cuenta una vez", u.count == 2 && u[0].km == 20 && u[0].origen == "Apple Watch y Strava")
+        let vieja = try JSONDecoder().decode(Actividad.self, from: Data(#"{"a":1,"b":2,"nombre":"x","esfuerzo":3,"estimado":false,"fuerza":false}"#.utf8))
+        ver("lee actividades guardadas por la 1.5", vieja.zonas == nil && vieja.origen == nil)
+        let ahora = Cal.inicio(20261224) + 21.5 * 3600, m = Demo.crear(ahora)
+        let r = Motor(datos: m.0, registro: m.1, sesiones: m.2, ahora: ahora).calcular()
+        let b = r.dias.suffix(2).first?.actividades.first
+        ver("salida de demostración corregida", b?.abierto == true && b?.km == 24.6 && (b.map { ($0.b - $0.a) / 60 } ?? 0) < 80, b.map { "\(F.hora($0.a)) a \(F.hora($0.b)), \(Textos.zonas($0.zonas ?? []))" } ?? "")
+        if let n = r.dias.last?.noche { ver("resumen del sueño", !Textos.resumenSueno(n).isEmpty, Textos.titularSueno(n) + ". " + Textos.resumenSueno(n)) }
+    } catch { ver("entrenamientos", false, "\(error)") }
     ver("archivo ajeno se rechaza", (try? Hevy.leer(Data("hola,chao\n1,2\n".utf8))) == nil)
     let lat = stride(from: 0.0, to: 40, by: 1).map { $0 + (Int($0) % 2 == 0 ? 0 : 0.02) }
     ver("RMSSD", abs((RMSSD.calcular(lat, cortes: lat.map { _ in false }) ?? 0) - 40) < 0.5, "\(RMSSD.calcular(lat, cortes: lat.map { _ in false }) ?? 0)")

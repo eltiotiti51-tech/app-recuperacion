@@ -56,6 +56,35 @@ enum Textos {
         }
     }
 
+    /// "zona 2: 19 min, zona 3: 30 min", sin las que quedaron vacías.
+    static func zonas(_ z: [Double]) -> String {
+        z.enumerated().filter { $0.element >= 1 }.map { "zona \($0.offset + 1): \(F.duracion($0.element))" }.joined(separator: ", ")
+    }
+
+    static func abierto(_ a: Actividad) -> String? {
+        a.abierto == true ? "Quedó sin detener. Contó hasta las \(F.hora(a.b)), cuando terminaste de verdad." : nil
+    }
+
+    static func titularSueno(_ n: Noche) -> String {
+        if n.suficiencia < 0.75 { return "Dormiste poco" }
+        return n.puntaje >= 80 ? "Dormiste bien" : n.puntaje >= 60 ? "Dormiste más o menos" : "Fue una noche difícil"
+    }
+
+    static func resumenSueno(_ n: Noche) -> String {
+        let x = n.minutos.rounded() - n.necesidad.rounded()
+        var s = "Fueron \(F.duracion(n.minutos)), " + (x < -10 ? "\(F.duracion(-x)) bajo tu meta." : x <= 15 ? "justo tu meta." : "\(F.duracion(x)) sobre tu meta.")
+        let v = n.despierto.count, q = n.inquietos?.count ?? 0
+        if v > 0 { s += " Despertaste \(v) \(v == 1 ? "vez" : "veces")." }
+        else if q > 0 { s += " Hubo \(q) \(q == 1 ? "rato inquieto" : "ratos inquietos")." }
+        else { s += " Sin despertares marcados." }
+        return s
+    }
+
+    static func breve(_ s: Signo) -> String {
+        guard let z = s.z else { return "calibrando" }
+        return s.fuera ? (z > 0 ? "sobre lo habitual" : "bajo lo habitual") : "lo habitual"
+    }
+
     static func puntajeSueno(_ n: Noche) -> String {
         n.regularidad == nil ? "Puntaje provisorio: \(F.n(n.puntaje)) de 100, falta tu regularidad." : "Puntaje: \(F.n(n.puntaje)) de 100."
     }
@@ -180,7 +209,7 @@ enum Textos {
             if !raros.isEmpty { x.append("signos fuera de rango: " + raros.joined(separator: ", ")) }
             if let v = d.deuda, d.noche != nil { x.append("deuda de sueño \(F.duracion(v))") }
             if let v = d.esfuerzo { x.append("esfuerzo \(F.n(v, 1)) de 21") }
-            x += d.actividades.map { "\($0.nombre) \(F.duracion(($0.b - $0.a) / 60))" + ($0.pulso.map { ", pulso \(F.n($0))" } ?? "") + ($0.tonelaje.map { ", \(F.miles($0)) kg" } ?? "") }
+            x += d.actividades.map { "\($0.nombre) \(F.duracion(($0.b - $0.a) / 60))" + ($0.km.map { ", \(F.n($0, 1)) km" } ?? "") + ($0.pulso.map { ", pulso \(F.n($0))" } ?? "") + ($0.zonas.map { ", " + zonas($0) } ?? "") + ($0.tonelaje.map { ", \(F.miles($0)) kg" } ?? "") }
             let e = d.estres.compactMap(\.valor)
             if !e.isEmpty { x.append("estrés medio \(F.n(Est.media(e), 1)) de 3") }
             if d.pasos > 0 { x.append("\(F.miles(d.pasos)) pasos") }

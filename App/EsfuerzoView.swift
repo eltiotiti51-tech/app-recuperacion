@@ -41,6 +41,7 @@ struct EsfuerzoView: View {
                 .tarjeta()
                 if !d.actividades.isEmpty { actividades(d) }
                 hevy(d)
+                anteriores(r)
                 VStack(spacing: 0) {
                     Fila(n: "Tiempo de fuerza", v: F.duracion(d.minutosFuerza))
                     Fila(n: "Pasos", v: F.miles(d.pasos))
@@ -59,11 +60,60 @@ struct EsfuerzoView: View {
             Titulo("Actividades")
             VStack(spacing: 0) {
                 ForEach(d.actividades) { a in
-                    Fila(n: a.nombre, v: (a.estimado ? "≈ " : "") + F.n(a.esfuerzo, 1),
-                         d: "\(F.hora(a.a)) a \(F.hora(a.b)), " + (a.pulso.map { "pulso medio \(F.n($0))" } ?? "sin pulso suficiente: estimado por duración"), ultima: a.id == d.actividades.last?.id)
+                    fila(a, ultima: a.id == d.actividades.last?.id)
                 }
             }
             .lista()
+        }
+    }
+
+    @ViewBuilder private func anteriores(_ r: Resultado) -> some View {
+        let q = Array(r.dias.dropLast().flatMap(\.actividades).suffix(5).reversed())
+        if !q.isEmpty {
+            Titulo("Actividades anteriores")
+            VStack(spacing: 0) { ForEach(q) { a in fila(a, fecha: true, ultima: a.id == q.last?.id) } }.lista()
+        }
+    }
+
+    private func fila(_ a: Actividad, fecha: Bool = false, ultima: Bool) -> some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(a.nombre).font(.callout.weight(.semibold))
+                        Text((fecha ? F.corto(Cal.dia(a.a)) + ", " : "") + "\(F.hora(a.a)) a \(F.hora(a.b))" + (a.km.map { ", \(F.n($0, 1)) km" } ?? "")).nota()
+                        Text((a.pulso.map { "Pulso medio \(F.n($0))" } ?? "Sin pulso suficiente: estimado por duración") + (a.origen.map { ". \($0)" } ?? "")).nota()
+                    }
+                    Spacer(minLength: 4)
+                    Numero((a.estimado ? "≈ " : "") + F.n(a.esfuerzo, 1), "", 21)
+                }
+                if let z = a.zonas, z.reduce(0, +) >= 1 {
+                    let total = z.reduce(0, +)
+                    GeometryReader { g in
+                        HStack(spacing: 2) {
+                            ForEach(0..<5, id: \.self) { i in
+                                if z[i] >= 1 { RoundedRectangle(cornerRadius: 3).fill(zonas[i].1).frame(width: max(4, (g.size.width - 8) * CGFloat(z[i] / total))) }
+                            }
+                        }
+                    }
+                    .frame(height: 10).accessibilityHidden(true)
+                    HStack(spacing: 12) {
+                        ForEach(0..<5, id: \.self) { i in
+                            if z[i] >= 1 {
+                                HStack(spacing: 4) {
+                                    Circle().fill(zonas[i].1).frame(width: 8, height: 8)
+                                    Text("Z\(i + 1) \(F.n(z[i]))").font(.caption.weight(.semibold)).monospacedDigit()
+                                }
+                                .accessibilityElement().accessibilityLabel("Zona \(i + 1), \(F.duracion(z[i]))")
+                            }
+                        }
+                        Text("min").font(.caption).foregroundColor(.sub)
+                    }
+                }
+                if let t = Textos.abierto(a) { Text(t).nota() }
+            }
+            .padding(.vertical, 13)
+            if !ultima { Raya() }
         }
     }
 

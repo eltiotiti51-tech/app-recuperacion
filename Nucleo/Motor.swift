@@ -60,14 +60,22 @@ struct Motor {
 
     private func actividades(_ d: Dia, _ maximo: Double) -> (lista: [Actividad], extra: Double) {
         let a = Cal.inicio(d), b = Cal.inicio(Cal.sumar(d, 1))
-        // Un entreno de más de 8 horas es uno que quedó sin detener.
-        var base = datos.entrenos.filter { $0.a >= a && $0.a < b && $0.b - $0.a <= 8 * 3600 && $0.b - $0.a >= 300 }
-            .map { (e: $0, s: nil as Sesion?) }
+        let calma = datos.reposo.last { $0.t < b }?.v ?? 60
+        func cerrar(_ e: Entreno) -> Entreno {
+            guard let f = Entrenos.cierre(e.a, e.b, datos.pulso, reposo: calma) else { return e }
+            var x = e
+            x.b = f
+            x.abierto = true
+            return x
+        }
+        let delDia = datos.entrenos.filter { $0.a >= a && $0.a < b && $0.b - $0.a >= 300 }.map(cerrar)
+        var base = Entrenos.unir(delDia.filter { $0.b - $0.a <= Entrenos.tope && $0.b - $0.a >= 300 }).map { (e: $0, s: nil as Sesion?) }
         for s in sesiones where s.a >= a && s.a < b {
             if let i = base.firstIndex(where: { min($0.e.b, s.b) - max($0.e.a, s.a) > 0.3 * (s.b - s.a) }) {
                 base[i].s = s
+                base[i].e.origen = Entrenos.sumar(base[i].e.origen, "Hevy")
             } else {
-                base.append((Entreno(a: s.a, b: s.b, nombre: s.titulo, fuerza: true), s))
+                base.append((cerrar(Entreno(a: s.a, b: s.b, nombre: s.titulo, fuerza: true, origen: "Hevy")), s))
             }
         }
         var extra = 0.0
@@ -83,7 +91,8 @@ struct Motor {
             let p = datos.pulso.corte(x.e.a, x.e.b) { $0.t }.map(\.v)
             return Actividad(a: x.e.a, b: x.e.b, nombre: x.s?.titulo ?? x.e.nombre, esfuerzo: Motor.esfuerzo(c),
                              pulso: estimado || p.isEmpty ? nil : Est.media(p), estimado: estimado,
-                             fuerza: x.e.fuerza || x.s != nil, tonelaje: x.s?.tonelaje(registro))
+                             fuerza: x.e.fuerza || x.s != nil, tonelaje: x.s?.tonelaje(registro),
+                             zonas: estimado ? nil : z.min, km: x.e.km, origen: x.e.origen, abierto: x.e.abierto)
         }
         return (lista, extra)
     }
