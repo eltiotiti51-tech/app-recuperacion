@@ -83,6 +83,36 @@ if args.count < 2 || args[1] == "pruebas" {
         ver("salida de demostración corregida", b?.abierto == true && b?.km == 24.6 && (b.map { ($0.b - $0.a) / 60 } ?? 0) < 80, b.map { "\(F.hora($0.a)) a \(F.hora($0.b)), \(Textos.zonas($0.zonas ?? []))" } ?? "")
         if let n = r.dias.last?.noche { ver("resumen del sueño", !Textos.resumenSueno(n).isEmpty, Textos.titularSueno(n) + ". " + Textos.resumenSueno(n)) }
     } catch { ver("entrenamientos", false, "\(error)") }
+    do {
+        // Esfuerzo por período.
+        let h = 20261225
+        ver("semana de lunes a domingo", Periodo.semana.tramo(0, hoy: h) == (20261221, 20261227) && Periodo.semana.tramo(1, hoy: h) == (20261214, 20261220))
+        ver("mes completo", Periodo.mes.tramo(0, hoy: h) == (20261201, 20261231) && Periodo.mes.tramo(10, hoy: h) == (20260201, 20260228))
+        ver("seis meses y año", Periodo.semestre.tramo(0, hoy: h) == (20260701, 20261231) && Periodo.ano.tramo(1, hoy: h) == (20250101, 20251231) && Periodo.ano.tramo(0, hoy: 20260315) == (20250401, 20260331))
+        ver("rangos en palabras", F.rango(20261221, 20261227) == "21 a 27 dic 2026" && F.rango(20261130, 20261206) == "30 nov a 6 dic 2026" && F.rango(20261101, 20261130) == "Noviembre de 2026"
+            && F.rango(20260701, 20261231) == "jul a dic 2026" && F.rango(20250401, 20260331) == "abr 2025 a mar 2026" && F.rango(20251229, 20260104) == "29 dic 2025 a 4 ene 2026")
+        ver("reloj", F.reloj(5000) == "1:23:20" && F.reloj(65) == "1:05" && F.breve(72) == "1 h 12" && F.breve(8) == "8 min")
+        let l = (1...5).map { Motor.limites($0, 192) }
+        ver("límites de zona", l.map(\.bajo) == [96, 116, 135, 154, 173] && l[0].alto == 115 && l[4].alto == nil && (1...5).allSatisfy { Motor.zona(Double(l[$0 - 1].bajo), 192) == $0 } && (1...4).allSatisfy { Motor.zona(Double(l[$0 - 1].alto!), 192) == $0 }, "\(l.map(\.bajo))")
+        func act(_ d: Dia, _ min: Double, _ z: [Double], km: Double? = nil, kg: Double? = nil) -> Actividad {
+            Actividad(a: Cal.inicio(d) + 36000, b: Cal.inicio(d) + 36000 + min * 60, nombre: "x", esfuerzo: 8, pulso: nil, estimado: false, fuerza: kg != nil, tonelaje: kg, zonas: z, km: km)
+        }
+        let q = [DiaCarga(dia: 20261214, esfuerzo: 6, actividades: [act(20261214, 40, [10, 20, 0, 0, 0])]), DiaCarga(dia: 20261216, esfuerzo: 4, actividades: [act(20261216, 30, [10, 10, 0, 0, 0])]),
+                 DiaCarga(dia: 20261220, esfuerzo: 9, actividades: [act(20261220, 300, [0, 0, 0, 0, 0])]),
+                 DiaCarga(dia: 20261221, esfuerzo: 8, actividades: [act(20261221, 90, [10, 60, 5, 0, 0], km: 20.5)]), DiaCarga(dia: 20261222, esfuerzo: nil, actividades: []), DiaCarga(dia: 20261224, esfuerzo: 10, actividades: [act(20261224, 60, [20, 30, 5, 0, 0], kg: 5000)])]
+        let b = Balance(.semana, 0, hoy: h, q)
+        ver("balance de la semana", b.casillas.count == 7 && b.promedio == 9 && b.entrenamientos.first?.tonelaje == 5000 && b.minutos == 150 && b.km == 20.5 && b.tonelaje == 5000 && b.zonas == [30, 90, 10, 0, 0] && b.casillas[1].valor == nil && b.casillas[3].valor == 10)
+        let m = Balance(.mes, 0, hoy: h, q), s6 = Balance(.semestre, 0, hoy: h, q), an = Balance(.ano, 0, hoy: h, q)
+        ver("barras de mes, seis meses y año", m.casillas.count == 31 && m.casillas.filter { !$0.etiqueta.isEmpty }.map(\.etiqueta) == ["1", "8", "15", "22", "29"] && (26...28).contains(s6.casillas.count) && s6.casillas.filter { !$0.etiqueta.isEmpty }.count == 6
+            && s6.casillas.last!.b == 20261231 && an.casillas.count == 12 && an.casillas.last?.etiqueta == "dic", "\(s6.casillas.count)")
+        let te = Balance.tendencia(.semana, 0, hoy: h, q, Registro())
+        ver("tendencia a la misma altura de la semana", te?.sube == true && te?.texto == "Entrenaste 1 h 20 min más que la semana anterior a esta altura, sobre todo en zona 2.", te?.texto ?? "nulo")
+        var enReceso = Registro(); enReceso.recesos = [Receso(desde: 20261215, hasta: nil, motivo: "")]
+        ver("sin tendencia en receso", Balance.tendencia(.semana, 0, hoy: h, q, enReceso) == nil)
+        let ahora = Cal.inicio(20261224) + 21.5 * 3600, x = Demo.crear(ahora), mo = Motor(datos: x.0, registro: x.1, sesiones: x.2, ahora: ahora), r = mo.calcular()
+        let viejo = mo.cargas(20261101, 20261130, maximo: r.pulsoMaximo), mismo = r.dias.filter { $0.dia >= 20261101 && $0.dia <= 20261130 && $0.esfuerzo != nil }
+        ver("el historial largo da lo mismo que el reciente", viejo.map(\.dia) == mismo.map(\.dia) && zip(viejo, mismo).allSatisfy { abs($0.esfuerzo! - $1.esfuerzo!) < 1e-9 && $0.actividades == $1.actividades }, "\(viejo.count) días")
+    }
     ver("archivo ajeno se rechaza", (try? Hevy.leer(Data("hola,chao\n1,2\n".utf8))) == nil)
     let lat = stride(from: 0.0, to: 40, by: 1).map { $0 + (Int($0) % 2 == 0 ? 0 : 0.02) }
     ver("RMSSD", abs((RMSSD.calcular(lat, cortes: lat.map { _ in false }) ?? 0) - 40) < 0.5, "\(RMSSD.calcular(lat, cortes: lat.map { _ in false }) ?? 0)")

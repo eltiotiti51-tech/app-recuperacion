@@ -97,6 +97,19 @@ struct Motor {
         return (lista, extra)
     }
 
+    /// Esfuerzo y entrenamientos de días antiguos. No toca los puntajes: esos usan solo los días recientes.
+    func cargas(_ desde: Dia, _ hasta: Dia, maximo: Double) -> [DiaCarga] {
+        var r: [DiaCarga] = [], d = desde
+        while d <= hasta {
+            let act = actividades(d, maximo), z = zonas(Cal.inicio(d), Cal.inicio(Cal.sumar(d, 1)), maximo)
+            if z.cubierto >= 60 || !act.lista.isEmpty {
+                r.append(DiaCarga(dia: d, esfuerzo: Motor.esfuerzo(Motor.carga(z.min) + act.extra), actividades: act.lista))
+            }
+            d = Cal.sumar(d, 1)
+        }
+        return r
+    }
+
     // MARK: Bases
 
     struct Base { var media: Double; var desv: Double; var n: Int; var valores: [Double] }

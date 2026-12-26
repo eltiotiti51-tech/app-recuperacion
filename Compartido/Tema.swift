@@ -191,12 +191,12 @@ struct Calibrando: View {
 }
 
 struct Pantalla<C: View>: View {
-    var t: String, sub: String
+    var t: String, sub = ""
     @ViewBuilder var contenido: C
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(sub).font(.subheadline).foregroundColor(.sub)
+                if !sub.isEmpty { Text(sub).font(.subheadline).foregroundColor(.sub) }
                 contenido
             }
             .padding(.horizontal, 16).padding(.bottom, 32).padding(.top, -corrido)

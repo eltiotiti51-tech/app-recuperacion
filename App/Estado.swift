@@ -30,6 +30,10 @@ final class Estado: ObservableObject {
     private let salud = Salud()
     private(set) var datos: Datos?
     private var ultima = Date.distantPast
+    /// Días anteriores a los de `resultado`, solo para mirar el esfuerzo hacia atrás.
+    @Published private(set) var antiguos: [DiaCarga] = []
+    @Published private(set) var leyendoAntiguos = false
+    private var claveAntiguos = ""
     private var tarea: Task<Void, Never>?
 
     init() {
@@ -120,6 +124,33 @@ final class Estado: ObservableObject {
     func publicar() {
         guard !demo, let r = resultado else { return }
         if Buzon.guardar(r, registro) { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
+    // MARK: Historial
+
+    var cargas: [DiaCarga] {
+        guard let r = resultado else { return antiguos }
+        let desde = r.dias.first?.dia ?? hoy
+        return antiguos.filter { $0.dia < desde } + r.dias.map { DiaCarga(dia: $0.dia, esfuerzo: $0.esfuerzo, actividades: $0.actividades) }
+    }
+
+    /// Se lee al abrir Esfuerzo y se repite solo si cambió el día, Hevy o el pulso máximo.
+    func cargarAntiguos() async {
+        guard !demo, !leyendoAntiguos, let r = resultado, let primero = r.dias.first?.dia else { return }
+        let clave = "\(hoy)-\(sesiones.count)-\(Int(r.pulsoMaximo))-\(registro.mancuernas.count)"
+        guard clave != claveAntiguos else { return }
+        leyendoAntiguos = true
+        defer { leyendoAntiguos = false }
+        guard let d = try? await salud.leerAntiguo() else { return }
+        let m = Motor(datos: d, registro: registro, sesiones: sesiones, ahora: Date().timeIntervalSince1970), maximo = r.pulsoMaximo
+        let desde = Cal.sumar(hoy, -730), hasta = Cal.sumar(primero, -1)
+        antiguos = await Task.detached(priority: .userInitiated) { m.cargas(desde, hasta, maximo: maximo) }.value
+        claveAntiguos = clave
+    }
+
+    func pulso(de a: Actividad) async -> [Muestra] {
+        if let q = datos?.pulso, let p = q.first, p.t <= a.a { return Array(q.corte(a.a, a.b) { $0.t }) }
+        return demo ? [] : ((try? await salud.pulso(a.a, a.b)) ?? [])
     }
 
     // MARK: Segundo plano

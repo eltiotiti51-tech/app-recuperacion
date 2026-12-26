@@ -62,6 +62,27 @@ struct Salud {
         return d
     }
 
+    /// Solo lo que hace falta para mirar entrenamientos antiguos.
+    func leerAntiguo(dias: Int = 735) async throws -> Datos {
+        let desde = Calendar.current.date(byAdding: .day, value: -dias, to: Date())!, porMinuto = HKUnit.count().unitDivided(by: .minute())
+        async let pulso = muestras(.heartRate, porMinuto, desde)
+        async let reposo = muestras(.restingHeartRate, porMinuto, nil)
+        async let entrenos = entrenamientos(desde)
+        var d = Datos()
+        d.pulso = try await pulso
+        d.reposo = try await reposo
+        d.entrenos = try await entrenos
+        d.ordenar()
+        return d
+    }
+
+    func pulso(_ a: Double, _ b: Double) async throws -> [Muestra] {
+        let q = HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: HKQuantityType(.heartRate), predicate: HKQuery.predicateForSamples(withStart: Date(timeIntervalSince1970: a), end: Date(timeIntervalSince1970: b)))],
+            sortDescriptors: [SortDescriptor(\.startDate)])
+        return try await q.result(for: almacen).map { Muestra(t: $0.startDate.timeIntervalSince1970, v: $0.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))) }
+    }
+
     private func muestras(_ id: HKQuantityTypeIdentifier, _ unidad: HKUnit, _ desde: Date?) async throws -> [Muestra] {
         let p = desde.map { HKQuery.predicateForSamples(withStart: $0, end: nil) }
         let q = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(id), predicate: p)],

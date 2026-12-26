@@ -23,18 +23,18 @@ struct RecuperacionApp: App {
     }
 }
 
-enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas, receso, sobreMi, widgets, habitos }
+enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas, receso, sobreMi, widgets, habitos, entrenamientos }
 
 struct Raiz: View {
     @EnvironmentObject var e: Estado
     @State private var pestana = Raiz.inicial.0
-    @State private var camino: [Ruta] = Raiz.inicial.1
+    @State private var camino = Raiz.inicial.1
 
     /// Para las capturas de prueba: "-ver sueno".
-    static let inicial: (Int, [Ruta]) = {
+    static let inicial: (Int, NavigationPath) = {
         let a = ProcessInfo.processInfo.arguments
-        guard let i = a.firstIndex(of: "-ver"), i + 1 < a.count else { return (0, []) }
-        return a[i + 1].hasPrefix("diario") ? (1, []) : a[i + 1] == "coach" ? (2, []) : (0, Ruta(rawValue: a[i + 1]).map { [$0] } ?? [])
+        guard let i = a.firstIndex(of: "-ver"), i + 1 < a.count else { return (0, NavigationPath()) }
+        return a[i + 1].hasPrefix("diario") ? (1, NavigationPath()) : a[i + 1] == "coach" ? (2, NavigationPath()) : (0, Raiz.hacia(a[i + 1]))
     }()
 
     var body: some View {
@@ -65,8 +65,10 @@ struct Raiz: View {
                     case .sobreMi: SobreMiView()
                     case .widgets: WidgetsView()
                     case .habitos: HabitosView()
+                    case .entrenamientos: EntrenamientosView()
                     }
                 }
+                .navigationDestination(for: Actividad.self) { ActividadView(a: $0) }
             }
             .tabItem { Label("Resumen", systemImage: "heart.fill") }.tag(0)
             NavigationStack { DiarioView().navigationDestination(for: Ruta.self) { _ in HabitosView() } }.tabItem { Label("Diario", systemImage: "book.closed.fill") }.tag(1)
@@ -75,12 +77,22 @@ struct Raiz: View {
         .tint(.coach)
         .onChange(of: e.ir) { _ in abrir() }
         .onAppear(perform: abrir)
+        .onAppear {
+            // Para las capturas de prueba.
+            if e.demo, ProcessInfo.processInfo.arguments.contains("-detalle"), let a = e.cargas.flatMap(\.actividades).last(where: { $0.km != nil }) { camino.append(a) }
+        }
+    }
+
+    private static func hacia(_ x: String) -> NavigationPath {
+        var c = NavigationPath()
+        if let r = Ruta(rawValue: x) { c.append(r) }
+        return c
     }
 
     private func abrir() {
         guard let x = e.ir else { return }
         pestana = 0
-        camino = Ruta(rawValue: x).map { [$0] } ?? []
+        camino = Raiz.hacia(x)
         e.ir = nil
     }
 }

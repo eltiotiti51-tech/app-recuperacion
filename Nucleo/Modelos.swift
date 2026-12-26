@@ -215,7 +215,7 @@ struct PuntoEstres: Codable {
     var valor: Double?
 }
 
-struct Actividad: Codable, Identifiable {
+struct Actividad: Codable, Identifiable, Hashable {
     var id: Double { a }
     var a: Double
     var b: Double
