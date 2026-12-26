@@ -224,6 +224,20 @@ if args.count < 2 || args[1] == "pruebas" {
     let im = Diario.impacto(res, r)
     for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }
     ver("el alcohol baja la recuperación", (im.listos.first { $0.nombre == "Alcohol" }?.diferencia ?? 0) < -5)
+    var rd = r
+    rd.habitos[hoyDemo] = Habitos(alcohol: false, cafeina: 1, pantalla: 20, creatina: true)
+    rd.apagados = [.suplementos]
+    rd.notas = [Nota(dia: hoyDemo, texto: "secreto")]
+    let env = EnvioDomo(res, rd, hoy: hoyDemo), envio = String(decoding: try JSONEncoder().encode(env), as: UTF8.self)
+    let ultimo = env.dias.last!, dormido: Int? = res.hoy?.noche.map { Int($0.minutos.rounded()) }
+    let anotado = ultimo.creatina == true && ultimo.suplementos == nil && ultimo.cafeina == 1 && ultimo.pantalla == 20 && ultimo.alcohol == false
+    ver("a Domo va hoy con lo anotado", ultimo.fecha == "2026-12-24" && anotado && ultimo.sueno == dormido)
+    ver("a Domo no va lo que no sigues", env.dias.count <= EnvioDomo.ventana && !env.seguidos.contains("suplementos"))
+    let campos = Set(Mirror(reflecting: env).children.compactMap(\.label)), porDia = Set(Mirror(reflecting: ultimo).children.compactMap(\.label))
+    let acordado: Set<String> = ["fecha", "sueno", "entreno", "receso", "creatina", "suplementos", "alcohol", "salida", "cafeina", "pantalla"]
+    ver("a Domo solo va lo acordado", campos == ["necesidad", "despierta", "seguidos", "metaEntrenar", "dias"] && porDia == acordado && !envio.contains("secreto"))
+    ver("a Domo va la hora de despertar desde la medianoche", env.despierta == res.habitualDespertar.map { (Int($0.rounded()) + 1080) % 1440 } && (240...900).contains(env.necesidad), "\(env.despierta ?? -1), \(env.necesidad)")
+    ver("sin datos solo va hoy", EnvioDomo(Resultado(), Registro(), hoy: hoyDemo).dias.map(\.fecha) == ["2026-12-24"])
     ver("sin datos no se cae", Motor(datos: Datos(), registro: Registro(), sesiones: [], ahora: ahora).calcular().hoy?.recuperacion == nil)
     let j = try JSONDecoder().decode(Resultado.self, from: JSONEncoder().encode(res))
     ver("se puede guardar", j.dias.count == res.dias.count)

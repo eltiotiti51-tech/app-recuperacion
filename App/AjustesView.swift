@@ -48,6 +48,7 @@ struct AjustesView: View {
                 if clave { Button("Borrar la clave de Gemini", role: .destructive) { Llavero.gemini = nil; clave = false } } else { Text("Pon tu clave en la pestaña Coach.").foregroundColor(.sub) }
                 TextField("Modelo", text: $modelo).textInputAutocapitalization(.never).autocorrectionDisabled()
             } header: { Text("Coach") }
+            DomoSeccion()
             Section {
                 if let u = e.respaldo() { ShareLink("Guardar respaldo", item: u) }
                 Button("Cargar respaldo") { respaldo = true }
