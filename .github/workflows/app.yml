@@ -91,7 +91,7 @@ jobs:
           foto sueno "-demo -signos -ver sueno $TODO"
           foto sueno-linea "-demo -signos -ver sueno -vistaSueno linea"
           xcrun simctl ui "$ID" appearance dark; MODO="-oscuro"; foto sueno "-demo -signos -ver sueno $TODO"; foto esfuerzo "-demo -ver esfuerzo -corrido 760 $TODO"
-          MODO="-claro"; foto esfuerzo "-demo -ver esfuerzo -corrido 1250 $TODO"
+          MODO="-oscuro"; foto ajustes "-demo -ver ajustes -abajo"; MODO="-claro"; foto esfuerzo "-demo -ver esfuerzo -corrido 1250 $TODO"
           ls -la out
       - name: Dejar las capturas en la rama salida-pantallas
         if: always()
