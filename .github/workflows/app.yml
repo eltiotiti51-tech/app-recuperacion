@@ -90,22 +90,19 @@ jobs:
             done
             echo "en blanco tras 30 s: $1$MODO" | tee -a out/errores.txt
           }
-          TODO="-vistaRecuperacion circulo -vistaSueno circulo -vistaEsfuerzo circulo -vistaEdad circulo"
-          MODO=""; xcrun simctl ui "$ID" appearance light
-          foto edad "-demo -ver edad $TODO"
-          foto recuperacion "-demo -ver recuperacion"
-          foto ficha-recuperacion "-demo -ver recuperacion -ficha recuperacion"
-          xcrun simctl ui "$ID" appearance dark; MODO="-oscuro"
-          foto edad "-demo -ver edad -vistaEdad linea"
-          foto edad-abajo "-demo -ver edad -vistaEdad linea -corrido 460"
-          foto ficha-recuperacion "-demo -ver recuperacion -ficha recuperacion"
-          foto ficha-pasos "-demo -ver recuperacion -ficha recuperacion -vistaAportes YES"
-          foto ficha-edad "-demo -ver edad -ficha edad"
-          foto ficha-esfuerzo "-demo -ver esfuerzo -ficha esfuerzo"
-          foto esfuerzo "-demo -ver esfuerzo"
-          foto sueno "-demo -ver sueno -corrido 900"
-          foto datos "-demo -ver datos"
-          foto resumen "-demo -ver resumen -corrido 500"
+          MODO=""
+          revisar() {
+            lim 15 xcrun simctl terminate "$ID" cl.casanueva.recuperacion 2>/dev/null || true
+            PID=$(lim 40 xcrun simctl launch "$ID" cl.casanueva.recuperacion $2 | awk '{print $2}')
+            sleep 12
+            ps -o pid,%cpu,time,state -p "$PID" > "out/$1-ps.txt" || echo "murió" >> "out/$1-ps.txt"
+            sample "$PID" 2 -file "out/$1-sample.txt" >/dev/null 2>&1 || true
+            lim 20 xcrun simctl io "$ID" screenshot --type=jpeg "out/$1.jpg" >/dev/null 2>&1 || true
+          }
+          revisar r1 "-demo -ver recuperacion -ficha recuperacion"
+          revisar r2 "-demo -ver recuperacion -ficha recuperacion -vistaAportes YES"
+          revisar r3 "-demo -ver esfuerzo -ficha esfuerzo"
+          cp ~/Library/Logs/DiagnosticReports/*ecuperacion* out/ 2>/dev/null || true
           ls -la out
       - name: Dejar las capturas en la rama salida-pantallas
         if: always()
