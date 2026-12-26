@@ -282,7 +282,7 @@ struct BalanceEstres {
     var promedio: Double?
     /// Minutos de un día promedio en bajo, medio y alto.
     var minutos = [0.0, 0, 0]
-    /// Promedio de cada hora del día; nulo con menos de 3 días.
+    /// Promedio de cada hora del día; nulo si aparece en menos de un tercio de los días: un par de trasnoches no es costumbre.
     var horas = [Double?](repeating: nil, count: 24)
     /// Primera de las dos horas seguidas más altas, si de verdad destacan.
     var punta: Int?
@@ -295,9 +295,10 @@ struct BalanceEstres {
         promedio = Est.media(q.map { $0.estresMedio! })
         minutos = q.compactMap(\.estresMinutos).reduce([0, 0, 0]) { zip($0, $1).map(+) }.map { $0 / Double(q.count) }
         guard dias >= BalanceEstres.diasHoras else { return }
+        let dias = dias
         horas = (0..<24).map { h in
             let v = q.compactMap { d in d.estresHoras.flatMap { $0.count == 24 ? $0[h] : nil } }
-            return v.count >= 3 ? Est.media(v) : nil
+            return v.count >= 3 && v.count * 3 >= dias ? Est.media(v) : nil
         }
         let hay = horas.compactMap { $0 }
         let pares = (0..<23).compactMap { h -> (Int, Double)? in
