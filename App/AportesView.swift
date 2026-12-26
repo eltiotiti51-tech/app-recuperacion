@@ -190,37 +190,66 @@ struct PasoAPaso: View {
 
     private var barra: some View {
         let t = TramoBarra.lista(q)
-        return GeometryReader { g in
-            let w = g.size.width, x = { (v: Double) in CGFloat(v.entre(0, 100) / 100) * w }
-            ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 11).fill(Color.pista).frame(width: w, height: 40).offset(y: 24)
-                ForEach(t.indices, id: \.self) { i in
-                    let s = t[i], k = max(3, x(s.b) - x(s.a) - (i == 0 ? 0 : 2)), c = AportesView.color(s.nombre), resta = s.puntos < 0
-                    ZStack {
-                        if resta {
-                            // Lo que se pierde: se borra de la barra y queda solo el contorno.
-                            RoundedRectangle(cornerRadius: 5).fill(Color.tarjeta)
-                            RoundedRectangle(cornerRadius: 5).fill(c.opacity(0.22))
-                            RoundedRectangle(cornerRadius: 5).strokeBorder(c, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                        } else { RoundedRectangle(cornerRadius: i == 0 ? 11 : 5).fill(c) }
-                        HStack(spacing: 6) {
-                            if k >= 15 { Image(systemName: s.icono).font(.system(size: min(15, k * 0.5), weight: .bold)) }
-                            if i == 0 { Text("\(s.puntos)").font(.system(.callout, design: .rounded).weight(.bold)) }
-                        }
-                        .foregroundColor(resta ? c : .sobre)
-                    }
-                    .frame(width: k, height: 40).offset(x: x(s.a) + (i == 0 ? 0 : 2), y: 24)
-                    if i > 0, k >= 20 {
-                        Text(F.signo(Double(s.puntos))).font(.system(.footnote, design: .rounded).weight(.bold)).foregroundColor(c).fixedSize().frame(width: 44).offset(x: (x(s.a) + x(s.b)) / 2 - 21, y: 2)
-                    }
-                }
-                Capsule().fill(Color.primary).frame(width: 3, height: 52).offset(x: x(r.rounded()) - 0.5, y: 20)
-                Text("\(F.n(r)) %").font(.system(.headline, design: .rounded)).fixedSize().frame(width: 70).offset(x: (x(r.rounded()) - 35).entre(-8, w - 62), y: 76)
-                if r > 14 { Text("0").font(.caption).foregroundColor(.sub).offset(y: 70) }
-                if r < 86 { Text("100").font(.caption).foregroundColor(.sub).frame(width: w, alignment: .trailing).offset(y: 70) }
-            }
+        return GeometryReader { g in BarraPasos(t: t, r: r.rounded(), w: g.size.width) }
+            .frame(height: 100)
+            .accessibilityElement().accessibilityLabel("De \(t[0].puntos) a \(F.n(r))")
+    }
+}
+
+private struct BarraPasos: View {
+    let t: [TramoBarra], r: Double, w: CGFloat
+
+    private func x(_ v: Double) -> CGFloat { CGFloat(v.entre(0, 100) / 100) * w }
+    private func ancho(_ i: Int) -> CGFloat {
+        let bruto: CGFloat = x(t[i].b) - x(t[i].a)
+        return max(3, i == 0 ? bruto : bruto - 2)
+    }
+
+    var body: some View {
+        let fin: CGFloat = x(r), rotulo: CGFloat = min(max(fin - 35, -8), w - 62)
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 11).fill(Color.pista).frame(width: w, height: 40).offset(y: 24)
+            ForEach(t.indices, id: \.self) { i in tramo(i) }
+            ForEach(t.indices, id: \.self) { i in etiqueta(i) }
+            Capsule().fill(Color.primary).frame(width: 3, height: 52).offset(x: fin - 0.5, y: 20)
+            Text("\(F.n(r)) %").font(.system(.headline, design: .rounded)).fixedSize().frame(width: 70).offset(x: rotulo, y: 76)
+            if r > 14 { Text("0").font(.caption).foregroundColor(.sub).offset(y: 70) }
+            if r < 86 { Text("100").font(.caption).foregroundColor(.sub).frame(width: w, alignment: .trailing).offset(y: 70) }
         }
-        .frame(height: 100)
-        .accessibilityElement().accessibilityLabel("De \(t[0].puntos) a \(F.n(r))")
+    }
+
+    private func tramo(_ i: Int) -> some View {
+        let k: CGFloat = ancho(i), desde: CGFloat = x(t[i].a) + (i == 0 ? 0 : 2)
+        return TramoVista(s: t[i], base: i == 0, ancho: k).frame(width: k, height: 40).offset(x: desde, y: 24)
+    }
+
+    @ViewBuilder private func etiqueta(_ i: Int) -> some View {
+        if i > 0, ancho(i) >= 20 {
+            let medio: CGFloat = (x(t[i].a) + x(t[i].b)) / 2
+            Text(F.signo(Double(t[i].puntos))).font(.system(.footnote, design: .rounded).weight(.bold)).foregroundColor(AportesView.color(t[i].nombre))
+                .fixedSize().frame(width: 44).offset(x: medio - 21, y: 2)
+        }
+    }
+}
+
+private struct TramoVista: View {
+    let s: TramoBarra, base: Bool, ancho: CGFloat
+    var body: some View {
+        let c: Color = AportesView.color(s.nombre), resta = s.puntos < 0, forma = RoundedRectangle(cornerRadius: base ? 11 : 5)
+        ZStack {
+            if resta {
+                // Lo que se pierde: se borra de la barra y queda solo el contorno.
+                forma.fill(Color.tarjeta)
+                forma.fill(c.opacity(0.22))
+                forma.strokeBorder(c, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+            } else {
+                forma.fill(c)
+            }
+            HStack(spacing: 6) {
+                if ancho >= 15 { Image(systemName: s.icono).font(.system(size: min(15, ancho * 0.5), weight: .bold)) }
+                if base { Text("\(s.puntos)").font(.system(.callout, design: .rounded).weight(.bold)) }
+            }
+            .foregroundColor(resta ? c : .sobre)
+        }
     }
 }

@@ -61,6 +61,7 @@ jobs:
           unzip -q xg.zip -d xg
           ./xg/xcodegen/bin/xcodegen generate
       - name: Compilar para el simulador
+        timeout-minutes: 18
         run: |
           mkdir -p out
           set -o pipefail
