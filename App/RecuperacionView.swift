@@ -3,47 +3,55 @@ import SwiftUI
 struct RecuperacionView: View {
     @EnvironmentObject var e: Estado
     @AppStorage("vistaRecuperacion") private var vista = Parte.recuperacion.inicial
+    @State private var periodo = SelectorPeriodo.inicial
+
     var body: some View {
-        Pantalla(t: "Recuperación", sub: e.dia?.horaHRV.map { "Hoy, con tu lectura de las \(F.hora($0))" } ?? (e.dia?.hrvNoche == true ? "Hoy, con tus lecturas de la noche" : "Hoy")) {
-            if let r = e.resultado, let d = e.dia {
-                if let v = d.recuperacion {
-                    VStack(alignment: .leading, spacing: 12) {
-                        if vista == .circulo {
-                            VStack(spacing: 14) {
-                                Aro(v / 100, lado: 232, marca: r.promedio.map { $0 / 100 }, color: { _ in .recuperacion(v) }) {
-                                    Centro(F.n(v), "%", Textos.nivel(recuperacion: v), t: 64, c: .recuperacion(v))
-                                }
-                                if let m = r.promedio { Leyenda("Tu promedio de 30 días: \(F.n(m)) %", .coach) }
-                                Text(Textos.saludo(v, ayer: r.ayer)).font(.headline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        Pantalla(t: "Recuperación") {
+            SelectorPeriodo(periodo: $periodo)
+            if periodo == .dia { hoy } else { PeriodoRecuperacion(p: periodo).id(periodo) }
+        }
+    }
+
+    @ViewBuilder private var hoy: some View {
+        Text(e.dia?.horaHRV.map { "Hoy, con tu lectura de las \(F.hora($0))" } ?? (e.dia?.hrvNoche == true ? "Hoy, con tus lecturas de la noche" : "Hoy")).font(.subheadline).foregroundColor(.sub)
+        if let r = e.resultado, let d = e.dia {
+            if let v = d.recuperacion {
+                VStack(alignment: .leading, spacing: 12) {
+                    if vista == .circulo {
+                        VStack(spacing: 14) {
+                            Aro(v / 100, lado: 232, marca: r.promedio.map { $0 / 100 }, color: { _ in .recuperacion(v) }) {
+                                Centro(F.n(v), "%", Textos.nivel(recuperacion: v), t: 64, c: .recuperacion(v))
                             }
-                            .frame(maxWidth: .infinity).padding(.top, 4)
-                        } else {
-                            Portada(v: F.n(v), u: "%", palabra: Textos.nivel(recuperacion: v), c: .recuperacion(v))
-                            Regla(pos: v, c: .recuperacion(v), bajo: r.rangoRecuperacion?.bajo, alto: r.rangoRecuperacion?.alto)
+                            if let m = r.promedio { Leyenda("Tu promedio de 30 días: \(F.n(m)) %", .coach) }
+                            Text(Textos.saludo(v, ayer: r.ayer)).font(.headline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(Textos.recuperacion(d)).font(.callout)
-                        if d.calibrando { Calibrando(dias: d.diasBase) }
+                        .frame(maxWidth: .infinity).padding(.top, 4)
+                    } else {
+                        Portada(v: F.n(v), u: "%", palabra: Textos.nivel(recuperacion: v), c: .recuperacion(v))
+                        Regla(pos: v, c: .recuperacion(v), bajo: r.rangoRecuperacion?.bajo, alto: r.rangoRecuperacion?.alto)
                     }
-                    .tarjeta()
-                } else {
-                    Vacio(icono: "heart", t: "Hoy no hay recuperación", d: "Hace falta dormir con el reloj puesto o hacer Respirar 1 minuto al despertar.", c: .rec)
-                }
-                Titulo("Qué la explica")
-                VStack(spacing: 0) {
-                    fila(Textos.hrv(d), d.hrv, "ms", 0, .rec, d.horaHRV.map { "Medida al despertar, \(F.hora($0))." } ?? Textos.respiro(d) ?? "", r) { $0.hrvMatinal == d.hrvMatinal && ($0.hrvMatinal || $0.hrvNoche == true) ? $0.hrv?.valor : nil }
-                    fila("Pulso en reposo, pesa \(d.hrvMatinal ? 25 : 30)\u{00A0}%", d.reposo, "lpm", 0, .rec, "", r) { ($0.noche == nil) == (d.noche == nil) ? $0.reposo?.valor : nil }
-                    sueno(d, r)
-                    if d.respiracion != nil { fila("Respiración, solo informativa", d.respiracion, "por min", 1, .ten, "", r, ultima: true) { $0.respiracion?.valor } }
-                }
-                .lista()
-                Text("La HRV se calcula latido a latido (RMSSD), por eso puede no coincidir con el número de Salud, que usa otra fórmula (SDNN).").nota().padding(.horizontal, 4)
-                Titulo("Últimos 14 días")
-                VStack(alignment: .leading, spacing: 8) {
-                    Grafico14(r: r).frame(height: 180)
-                    if r.rangoRecuperacion != nil { Text("La franja es tu rango habitual, con tus últimos 30 días con datos.").nota() }
+                    Text(Textos.recuperacion(d)).font(.callout)
+                    if d.calibrando { Calibrando(dias: d.diasBase) }
                 }
                 .tarjeta()
+            } else {
+                Vacio(icono: "heart", t: "Hoy no hay recuperación", d: "Hace falta dormir con el reloj puesto o hacer Respirar 1 minuto al despertar.", c: .rec)
             }
+            Titulo("Qué la explica")
+            VStack(spacing: 0) {
+                fila(Textos.hrv(d), d.hrv, "ms", 0, .rec, d.horaHRV.map { "Medida al despertar, \(F.hora($0))." } ?? Textos.respiro(d) ?? "", r) { $0.hrvMatinal == d.hrvMatinal && ($0.hrvMatinal || $0.hrvNoche == true) ? $0.hrv?.valor : nil }
+                fila("Pulso en reposo, pesa \(d.hrvMatinal ? 25 : 30)\u{00A0}%", d.reposo, "lpm", 0, .rec, "", r) { ($0.noche == nil) == (d.noche == nil) ? $0.reposo?.valor : nil }
+                sueno(d, r)
+                if d.respiracion != nil { fila("Respiración, solo informativa", d.respiracion, "por min", 1, .ten, "", r, ultima: true) { $0.respiracion?.valor } }
+            }
+            .lista()
+            Text("La HRV se calcula latido a latido (RMSSD), por eso puede no coincidir con el número de Salud, que usa otra fórmula (SDNN).").nota().padding(.horizontal, 4)
+            Titulo("Últimos 14 días")
+            VStack(alignment: .leading, spacing: 8) {
+                Grafico14(r: r).frame(height: 180)
+                if r.rangoRecuperacion != nil { Text("La franja es tu rango habitual, con tus últimos 30 días con datos.").nota() }
+            }
+            .tarjeta()
         }
     }
 

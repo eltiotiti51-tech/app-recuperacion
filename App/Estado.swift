@@ -34,6 +34,9 @@ final class Estado: ObservableObject {
     @Published private(set) var antiguos: [DiaCarga] = []
     @Published private(set) var leyendoAntiguos = false
     private var claveAntiguos = ""
+    @Published private(set) var pasados: [ResumenDia] = []
+    @Published private(set) var leyendoPasados = false
+    private var pasadosDe: Dia?
     private var tarea: Task<Void, Never>?
 
     init() {
@@ -151,6 +154,26 @@ final class Estado: ObservableObject {
     func pulso(de a: Actividad) async -> [Muestra] {
         if let q = datos?.pulso, let p = q.first, p.t <= a.a { return Array(q.corte(a.a, a.b) { $0.t }) }
         return demo ? [] : ((try? await salud.pulso(a.a, a.b)) ?? [])
+    }
+
+    /// Más de un año de días completos, para los meses que ya no están en `resultado`.
+    var dias: [ResumenDia] {
+        guard let r = resultado else { return [] }
+        let desde = r.dias.first?.dia ?? hoy
+        return pasados.filter { $0.dia < desde } + r.dias
+    }
+
+    /// Es una lectura larga: se pide solo al mirar meses antiguos, una vez al día.
+    func cargarPasados() async {
+        guard !demo, !leyendoPasados, pasadosDe != hoy, let primero = resultado?.dias.first?.dia else { return }
+        leyendoPasados = true
+        defer { leyendoPasados = false }
+        guard let d = try? await salud.leer(dias: 560) else { return }
+        let reg = registro, ses = sesiones
+        pasados = await Task.detached(priority: .userInitiated) {
+            Motor.pasados(d, reg, ses, antesDe: primero, pasadas: 3)
+        }.value
+        pasadosDe = hoy
     }
 
     // MARK: Segundo plano

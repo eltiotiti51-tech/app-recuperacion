@@ -29,6 +29,7 @@ enum Buzon {
         x.resultado.dias = r.dias.suffix(35).map { d in
             var d = d
             if d.dia != r.dias.last?.dia { d.estres = [] }
+            (d.estresHoras, d.estresMinutos) = (nil, nil)
             return d
         }
         for p in Parte.allCases { x.vistas[p.rawValue] = UserDefaults.standard.string(forKey: p.clave) }

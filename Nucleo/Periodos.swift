@@ -52,6 +52,30 @@ enum Periodo: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Las barras del período. Las que juntan varios días llevan su promedio.
+    func casillas(_ atras: Int, hoy: Dia, _ valores: [Dia: Double]) -> [Casilla] {
+        let (a, b) = tramo(atras, hoy: hoy)
+        func valor(_ x: Dia, _ y: Dia) -> Double? {
+            var v: [Double] = [], d = x
+            while d <= y { if let e = valores[d] { v.append(e) }; d = Cal.sumar(d, 1) }
+            return v.isEmpty ? nil : Est.media(v)
+        }
+        var r: [Casilla] = [], d = a, mesVisto = 0
+        while d <= b {
+            let mes = d / 100 % 100, fin: Dia, texto: String
+            switch self {
+            case .dia, .semana: (fin, texto) = (d, F.letra(d))
+            case .mes: (fin, texto) = (d, (d % 100) % 7 == 1 ? "\(d % 100)" : "")
+            case .semestre: (fin, texto) = (min(b, Cal.sumar(Cal.lunes(d), 6)), mes == mesVisto ? "" : String(F.meses[mes - 1].prefix(3)))
+            case .ano: (fin, texto) = (Cal.sumar(Periodo.mes(d, 1), -1), String(F.meses[mes - 1].prefix(3)))
+            }
+            mesVisto = mes
+            r.append(Casilla(a: d, b: fin, valor: valor(d, fin), etiqueta: texto))
+            d = Cal.sumar(fin, 1)
+        }
+        return r
+    }
+
     /// Cómo se nombra el período anterior en una comparación.
     func anterior(_ atras: Int, hoy: Dia) -> String {
         switch self {
@@ -90,27 +114,8 @@ struct Balance {
     init(_ p: Periodo, _ atras: Int, hoy: Dia, _ dias: [DiaCarga]) {
         let (a, b) = p.tramo(atras, hoy: hoy)
         self.init(a, b, dias)
-        let porDia = Dictionary(dias.filter { $0.dia >= a && $0.dia <= b }.map { ($0.dia, $0.esfuerzo) }, uniquingKeysWith: { _, y in y })
-        func valor(_ x: Dia, _ y: Dia) -> Double? {
-            var v: [Double] = [], d = x
-            while d <= y { if let e = porDia[d] ?? nil { v.append(e) }; d = Cal.sumar(d, 1) }
-            return v.isEmpty ? nil : Est.media(v)
-        }
-        var d = a, mesVisto = 0
-        while d <= b {
-            let mes = d / 100 % 100, fin: Dia, texto: String
-            switch p {
-            case .dia, .semana: (fin, texto) = (d, F.letra(d))
-            case .mes: (fin, texto) = (d, (d % 100) % 7 == 1 ? "\(d % 100)" : "")
-            case .semestre: (fin, texto) = (min(b, Cal.sumar(Cal.lunes(d), 6)), mes == mesVisto ? "" : String(F.meses[mes - 1].prefix(3)))
-            case .ano: (fin, texto) = (Cal.sumar(Periodo.mes(d, 1), -1), String(F.meses[mes - 1].prefix(3)))
-            }
-            mesVisto = mes
-            casillas.append(Casilla(a: d, b: fin, valor: valor(d, fin), etiqueta: texto))
-            d = Cal.sumar(fin, 1)
-        }
+        casillas = p.casillas(atras, hoy: hoy, Dictionary(dias.compactMap { d in d.esfuerzo.map { (d.dia, $0) } }, uniquingKeysWith: { _, y in y }))
     }
-
     /// Solo las sumas, sin barras.
     init(_ a: Dia, _ b: Dia, _ dias: [DiaCarga]) {
         let q = dias.filter { $0.dia >= a && $0.dia <= b }, e = q.compactMap(\.esfuerzo)
@@ -177,5 +182,144 @@ extension Motor {
     static func limites(_ zona: Int, _ maximo: Double) -> (bajo: Int, alto: Int?) {
         func piso(_ z: Int) -> Int { Int((maximo * (0.4 + 0.1 * Double(z)) - 1e-6).rounded(.up)) }
         return (piso(zona), zona == 5 ? nil : piso(zona + 1) - 1)
+    }
+}
+
+// MARK: Sueño, recuperación y estrés
+
+/// Diferencia de promedios, solo si hay días suficientes y el cambio se nota.
+private func cambio(_ ahora: [Double], _ antes: [Double], minimo: Double, dias: Int) -> Double? {
+    guard ahora.count >= dias, antes.count >= dias else { return nil }
+    let x = Est.media(ahora) - Est.media(antes)
+    return abs(x) >= max(minimo, 0.4 * Est.desv(antes)) ? x : nil
+}
+
+extension Periodo {
+    /// Días con datos que hacen falta en cada lado para comparar.
+    var minimoDias: Int { self == .semana ? 4 : 10 }
+}
+
+struct BalanceSueno {
+    /// De la más nueva a la más antigua.
+    var noches: [(dia: Dia, n: Noche)]
+    var minutos: Double?
+    /// Contra lo que necesitaba cada noche: negativo es bajo la meta.
+    var saldo = 0.0
+    var puntaje = 0.0
+    /// Hora promedio, en minutos desde las 18:00 del día anterior.
+    var dormir = 0.0
+    var despertar = 0.0
+
+    init(_ a: Dia, _ b: Dia, _ dias: [ResumenDia]) {
+        let q = dias.filter { $0.dia >= a && $0.dia <= b }.compactMap { d in d.noche.map { (dia: d.dia, n: $0) } }
+        noches = q.reversed()
+        guard !q.isEmpty else { return }
+        minutos = Est.media(q.map(\.n.minutos))
+        saldo = Est.media(q.map { $0.n.minutos - $0.n.necesidad })
+        puntaje = Est.media(q.map(\.n.puntaje))
+        dormir = Est.media(q.map { Cal.minutosNoche($0.n.a, $0.dia) })
+        despertar = Est.media(q.map { Cal.minutosNoche($0.n.b, $0.dia) })
+    }
+
+    static func tendencia(_ p: Periodo, _ atras: Int, hoy: Dia, _ dias: [ResumenDia]) -> (sube: Bool, texto: String)? {
+        let x = p.tramo(atras, hoy: hoy), y = p.tramo(atras + 1, hoy: hoy)
+        let ahora = BalanceSueno(x.a, x.b, dias).noches.map(\.n.minutos), antes = BalanceSueno(y.a, y.b, dias).noches.map(\.n.minutos)
+        return cambio(ahora, antes, minimo: 15, dias: p.minimoDias).map {
+            ($0 > 0, "Dormiste \(F.duracion(abs($0))) \($0 > 0 ? "más" : "menos") por noche que \(p.anterior(atras, hoy: hoy)).")
+        }
+    }
+}
+
+struct BalanceRecuperacion {
+    var promedio: Double?
+    /// Días con recuperación buena, media y baja.
+    var niveles = [0, 0, 0]
+    var hrv: Double?
+    var reposo: Double?
+    var sueno: Double?
+    var mejor: (dia: Dia, v: Double)?
+
+    /// La HRV de Respirar es más alta que la de la noche: se usa el tipo que más se repite, sin mezclar.
+    static func hrv(_ q: [ResumenDia]) -> [Double] {
+        let m = q.filter { $0.hrvMatinal }.compactMap { $0.hrv?.valor }, n = q.filter { !$0.hrvMatinal && $0.hrvNoche == true }.compactMap { $0.hrv?.valor }
+        return m.count >= n.count ? m : n
+    }
+
+    init(_ a: Dia, _ b: Dia, _ dias: [ResumenDia]) {
+        let q = dias.filter { $0.dia >= a && $0.dia <= b }
+        let v = q.compactMap { d in d.recuperacion.map { (dia: d.dia, v: $0) } }
+        guard !v.isEmpty else { return }
+        promedio = Est.media(v.map(\.v))
+        niveles = [v.filter { $0.v >= 67 }.count, v.filter { $0.v >= 34 && $0.v < 67 }.count, v.filter { $0.v < 34 }.count]
+        mejor = v.max { $0.v < $1.v }
+        func media(_ x: [Double]) -> Double? { x.isEmpty ? nil : Est.media(x) }
+        hrv = media(BalanceRecuperacion.hrv(q))
+        // Despierto el pulso es más alto: solo días con noche.
+        reposo = media(q.filter { $0.noche != nil }.compactMap { $0.reposo?.valor })
+        sueno = media(q.compactMap { $0.noche?.minutos })
+    }
+
+    static func tendencia(_ p: Periodo, _ atras: Int, hoy: Dia, _ dias: [ResumenDia]) -> (sube: Bool, bueno: Bool, texto: String)? {
+        let x = p.tramo(atras, hoy: hoy), y = p.tramo(atras + 1, hoy: hoy)
+        let q = dias.filter { $0.dia >= x.a && $0.dia <= x.b }, r = dias.filter { $0.dia >= y.a && $0.dia <= y.b }
+        // Se compara el mismo tipo de lectura en los dos lados.
+        for manana in [true, false] {
+            func v(_ z: [ResumenDia]) -> [Double] { z.filter { $0.hrvMatinal == manana && (manana || $0.hrvNoche == true) }.compactMap { $0.hrv?.valor } }
+            if let c = cambio(v(q), v(r), minimo: 3, dias: p.minimoDias) {
+                return (c > 0, c > 0, "Tu HRV fue \(F.n(abs(c))) ms más \(c > 0 ? "alta" : "baja") que \(p.anterior(atras, hoy: hoy)).")
+            }
+        }
+        func reposo(_ z: [ResumenDia]) -> [Double] { z.filter { $0.noche != nil }.compactMap { $0.reposo?.valor } }
+        if let c = cambio(reposo(q), reposo(r), minimo: 2, dias: p.minimoDias) {
+            return (c > 0, c < 0, "Tu pulso en reposo fue \(F.n(abs(c))) lpm más \(c > 0 ? "alto" : "bajo") que \(p.anterior(atras, hoy: hoy)).")
+        }
+        return nil
+    }
+}
+
+struct BalanceEstres {
+    var dias = 0
+    var promedio: Double?
+    /// Minutos de un día promedio en bajo, medio y alto.
+    var minutos = [0.0, 0, 0]
+    /// Promedio de cada hora del día; nulo con menos de 3 días.
+    var horas = [Double?](repeating: nil, count: 24)
+    /// Primera de las dos horas seguidas más altas, si de verdad destacan.
+    var punta: Int?
+    static let diasHoras = 5
+
+    init(_ a: Dia, _ b: Dia, _ todos: [ResumenDia]) {
+        let q = todos.filter { $0.dia >= a && $0.dia <= b && $0.estresMedio != nil }
+        guard !q.isEmpty else { return }
+        dias = q.count
+        promedio = Est.media(q.map { $0.estresMedio! })
+        minutos = q.compactMap(\.estresMinutos).reduce([0, 0, 0]) { zip($0, $1).map(+) }.map { $0 / Double(q.count) }
+        guard dias >= BalanceEstres.diasHoras else { return }
+        horas = (0..<24).map { h in
+            let v = q.compactMap { d in d.estresHoras.flatMap { $0.count == 24 ? $0[h] : nil } }
+            return v.count >= 3 ? Est.media(v) : nil
+        }
+        let hay = horas.compactMap { $0 }
+        let pares = (0..<23).compactMap { h -> (Int, Double)? in
+            guard let x = horas[h], let y = horas[h + 1] else { return nil }
+            return (h, (x + y) / 2)
+        }
+        if hay.count >= 6, let m = pares.max(by: { $0.1 < $1.1 }), m.1 >= Est.media(hay) + 0.2 { punta = m.0 }
+    }
+
+    static func tendencia(_ p: Periodo, _ atras: Int, hoy: Dia, _ dias: [ResumenDia]) -> (sube: Bool, texto: String)? {
+        let x = p.tramo(atras, hoy: hoy), y = p.tramo(atras + 1, hoy: hoy)
+        func v(_ a: Dia, _ b: Dia) -> [Double] { dias.filter { $0.dia >= a && $0.dia <= b }.compactMap(\.estresMedio) }
+        return cambio(v(x.a, x.b), v(y.a, y.b), minimo: 0.2, dias: p.minimoDias).map {
+            ($0 > 0, "Tu estrés fue \(F.n(abs($0), 1)) puntos más \($0 > 0 ? "alto" : "bajo") que \(p.anterior(atras, hoy: hoy)).")
+        }
+    }
+}
+
+extension F {
+    /// Minutos desde las 18:00 del día anterior, sin redondear a cuartos de hora.
+    static func horaExacta(_ m: Double) -> String {
+        let x = ((Int(m.rounded()) + 18 * 60) % 1440 + 1440) % 1440
+        return String(format: "%02d:%02d", x / 60, x % 60)
     }
 }

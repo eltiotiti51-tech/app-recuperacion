@@ -3,18 +3,11 @@ import SwiftUI
 struct EsfuerzoView: View {
     @EnvironmentObject var e: Estado
     @AppStorage("vistaEsfuerzo") private var vista = Parte.esfuerzo.inicial
-    @State private var periodo: Periodo = {
-        // "-periodo mes" es para las capturas de prueba.
-        let a = ProcessInfo.processInfo.arguments
-        return a.firstIndex(of: "-periodo").flatMap { $0 + 1 < a.count ? Periodo(rawValue: a[$0 + 1]) : nil } ?? .dia
-    }()
+    @State private var periodo = SelectorPeriodo.inicial
 
     var body: some View {
         Pantalla(t: "Esfuerzo") {
-            Picker("Período", selection: $periodo) {
-                ForEach(Periodo.allCases) { Text($0.letra).accessibilityLabel($0.nombre).tag($0) }
-            }
-            .pickerStyle(.segmented).padding(.vertical, 4)
+            SelectorPeriodo(periodo: $periodo)
             if periodo == .dia {
                 if let r = e.resultado, let d = e.dia { hoy(r, d) }
             } else {

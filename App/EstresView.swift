@@ -3,26 +3,34 @@ import SwiftUI
 struct EstresView: View {
     @EnvironmentObject var e: Estado
     @AppStorage("vistaEstres") private var vista = Parte.estres.inicial
+    @State private var periodo = SelectorPeriodo.inicial
+
     var body: some View {
-        Pantalla(t: "Estrés", sub: e.dia?.ultimoEstres.map { "Hoy, última lectura \(F.hora($0.t))" } ?? "Hoy") {
-            if let d = e.dia {
-                VStack(alignment: .leading, spacing: 12) {
-                    let v = d.ultimoEstres?.valor
-                    if vista == .circulo {
-                        Velocimetro(v: v, lado: 236).frame(maxWidth: .infinity).padding(.top, 4)
-                    } else {
-                        Portada(v: v.map { F.n($0, 1) } ?? "--", u: "de 3", palabra: v.map { Textos.nivel(estres: $0) } ?? "", c: .ten)
-                    }
-                    EstresDia(p: d.estres).frame(height: 180)
-                    Text(Textos.estres(d)).font(.callout)
-                    if let t = Textos.provisorio(d) { Label(t, systemImage: "gauge.medium").font(.footnote).foregroundColor(.sub) }
+        Pantalla(t: "Estrés") {
+            SelectorPeriodo(periodo: $periodo)
+            if periodo == .dia { hoy } else { PeriodoEstres(p: periodo).id(periodo) }
+        }
+    }
+
+    @ViewBuilder private var hoy: some View {
+        Text(e.dia?.ultimoEstres.map { "Hoy, última lectura \(F.hora($0.t))" } ?? "Hoy").font(.subheadline).foregroundColor(.sub)
+        if let d = e.dia {
+            VStack(alignment: .leading, spacing: 12) {
+                let v = d.ultimoEstres?.valor
+                if vista == .circulo {
+                    Velocimetro(v: v, lado: 236).frame(maxWidth: .infinity).padding(.top, 4)
+                } else {
+                    Portada(v: v.map { F.n($0, 1) } ?? "--", u: "de 3", palabra: v.map { Textos.nivel(estres: $0) } ?? "", c: .ten)
                 }
-                .tarjeta()
-                Titulo("Cómo se repartió el día")
-                reparto(d)
-                Respirar()
-                Text("Estimado con tu pulso y HRV en reposo, contra \(d.estresDias.map { "\($0) días" } ?? "tus días") anteriores con datos. No mide emociones ni diagnostica.").nota().padding(.horizontal, 4)
+                EstresDia(p: d.estres).frame(height: 180)
+                Text(Textos.estres(d)).font(.callout)
+                if let t = Textos.provisorio(d) { Label(t, systemImage: "gauge.medium").font(.footnote).foregroundColor(.sub) }
             }
+            .tarjeta()
+            Titulo("Cómo se repartió el día")
+            reparto(d)
+            Respirar()
+            Text("Estimado con tu pulso y HRV en reposo, contra \(d.estresDias.map { "\($0) días" } ?? "tus días") anteriores con datos. No mide emociones ni diagnostica.").nota().padding(.horizontal, 4)
         }
     }
 

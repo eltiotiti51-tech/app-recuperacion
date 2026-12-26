@@ -9,6 +9,8 @@ struct Motor {
     var historia = 180
 
     static let necesidadBase = 480.0
+    /// Mínimo recomendado para un adulto: la deuda parte recién bajo estas horas.
+    static let sinDeuda = 420.0
     /// Menos días que esto y el puntaje se marca como "calibrando".
     static let diasCalibrar = 14
     static let mananasMinimas = 7
@@ -258,13 +260,16 @@ struct Motor {
                 if let p = n.pulsoMedio, let b = base(pulsoNoche, antesDe: d, piso: 2.5) {
                     n.estres = 3 * Est.normal(0.8 * (p - b.media) / b.desv - 1.1)
                 }
-                r.saldo = n.minutos + siesta - Motor.necesidadBase - extra
+                // Entre 7 y 8 horas no suma ni resta. Sobre la meta se paga lo que se debía.
+                let durmio = n.minutos + siesta, falta = durmio - Motor.sinDeuda - extra, sobra = durmio - Motor.necesidadBase - extra
+                r.saldo = falta < 0 ? falta : max(0, sobra)
                 r.noche = n
             }
             dias[d] = r
             let saldos = lista[max(0, i - 13)...i].compactMap { dias[$0]!.saldo }
             r.nochesDeuda = saldos.count
-            r.deuda = saldos.isEmpty ? nil : max(0, -saldos.reduce(0, +))
+            // En orden: dormir de más paga la deuda, pero no se guarda para después.
+            r.deuda = saldos.isEmpty ? nil : saldos.reduce(0) { max(0, $0 - $1) }
 
             // HRV: la de la mañana y, si no hay, el promedio de tres días.
             var partes: [(peso: Double, z: Double)] = []
@@ -380,6 +385,18 @@ struct Motor {
         return res
     }
 
+    /// Días anteriores a `dia`, de a 120. Cada pasada calcula como si fuera ese momento, igual que se habría visto entonces.
+    static func pasados(_ datos: Datos, _ registro: Registro, _ sesiones: [Sesion], antesDe dia: Dia, pasadas: Int) -> [ResumenDia] {
+        var r: [ResumenDia] = [], corte = dia
+        for _ in 0..<pasadas {
+            var q = Motor(datos: datos, registro: registro, sesiones: sesiones, ahora: Cal.inicio(corte) - 1).calcular().dias
+            for i in q.indices { q[i].estres = [] }
+            r = q + r
+            corte = q.first?.dia ?? corte
+        }
+        return r
+    }
+
     /// Menor promedio de 30 minutos seguidos.
     static func minimoSostenido(_ q: [Muestra]) -> Double? {
         var mejor: Double?, i = 0
@@ -397,7 +414,7 @@ struct Motor {
 
     private func estres(_ lista: [Dia], _ dias: inout [Dia: ResumenDia], _ diaria: [(d: Dia, v: Double)]) {
         let paso = 900.0
-        let usar = Array(lista.suffix(62))
+        let usar = lista
         var pulso: [Dia: [Double?]] = [:]
         for d in usar {
             let t0 = Cal.inicio(d), fin = min(ahora, Cal.inicio(Cal.sumar(d, 1)))
@@ -424,12 +441,13 @@ struct Motor {
             pulso[d] = x
             dias[d]!.estres = puntos
         }
-        for d in usar.suffix(8) {
+        for d in usar.suffix(120) {
             var q: [Double] = [], n = 0
+            let quincena = Cal.sumar(d, -14), limite = Cal.sumar(d, -61)
             for x in usar.reversed() where x < d {
                 let v = pulso[x]!.compactMap { $0 }
                 guard v.count >= 6 else { continue }
-                if x < Cal.sumar(d, -14), n >= 3 { break }
+                if (x < quincena && n >= 3) || x < limite { break }
                 q += v; n += 1
             }
             guard n >= 3 else { continue }
@@ -447,7 +465,14 @@ struct Motor {
                 dias[d]!.estres[i].valor = 3 * Est.normal(0.75 * z - 0.45)
             }
             let v = dias[d]!.estres.compactMap(\.valor)
-            if !v.isEmpty { dias[d]!.estresMedio = Est.media(v) }
+            guard !v.isEmpty else { continue }
+            dias[d]!.estresMedio = Est.media(v)
+            dias[d]!.estresMinutos = [v.filter { $0 < 1 }, v.filter { $0 >= 1 && $0 < 2 }, v.filter { $0 >= 2 }].map { Double($0.count) * paso / 60 }
+            let ini = Cal.inicio(d)
+            dias[d]!.estresHoras = (0..<24).map { h in
+                let z = dias[d]!.estres.filter { Int(($0.t - ini) / 3600) == h }.compactMap(\.valor)
+                return z.isEmpty ? nil : Est.media(z)
+            }
         }
     }
 

@@ -3,24 +3,42 @@ import SwiftUI
 struct SuenoView: View {
     @EnvironmentObject var e: Estado
     @AppStorage("vistaSueno") private var vista = Parte.sueno.inicial
+    /// Una noche anterior, abierta desde la lista. Vacío muestra la de hoy.
+    var pasada: Dia?
+    @State private var periodo = SelectorPeriodo.inicial
     @State private var abierto = false
     @State private var sel: Double? = ProcessInfo.processInfo.arguments.contains("-recorrer") ? Cal.inicio(20261224) + 12720 : nil
 
+    init(pasada: Dia? = nil) { self.pasada = pasada }
+
     var body: some View {
-        Pantalla(t: "Sueño", sub: "Noche del \(Cal.sumar(e.hoy, -1) % 100) al \(e.hoy % 100) de \(F.meses[e.hoy / 100 % 100 - 1])") {
-            if let r = e.resultado, let d = e.dia {
-                if let n = d.noche { resumen(n, d); noche(n, d); signos(d); detalle(n) } else { sinNoche(d) }
-                deuda(d, r)
-                Titulo("Últimas 7 noches")
-                Noches7(dias: Array(r.dias.suffix(7))).frame(height: 194).tarjeta()
-                if let h = r.dormirCerca, let w = r.habitualDespertar {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Cabecera(icono: "moon.fill", t: "Esta noche", c: .sue, flecha: false)
-                        Text("Duérmete cerca de las \(F.horaNoche(h))").font(.title3.bold())
-                        Text("Necesitas \(F.duracion(r.necesidadHoy)) y sueles despertar a las \(F.horaNoche(w)).").font(.subheadline).foregroundColor(.sub)
-                    }
-                    .tarjeta()
+        Pantalla(t: "Sueño") {
+            if let pasada {
+                Text(nombre(pasada)).font(.subheadline).foregroundColor(.sub)
+                if let d = e.dias.first(where: { $0.dia == pasada }), let n = d.noche { resumen(n, d); noche(n, d); signos(d); detalle(n) }
+            } else {
+                SelectorPeriodo(periodo: $periodo)
+                if periodo == .dia { hoy } else { PeriodoSueno(p: periodo).id(periodo) }
+            }
+        }
+    }
+
+    private func nombre(_ d: Dia) -> String { "Noche del \(Cal.sumar(d, -1) % 100) al \(d % 100) de \(F.meses[d / 100 % 100 - 1])" }
+
+    @ViewBuilder private var hoy: some View {
+        Text(nombre(e.hoy)).font(.subheadline).foregroundColor(.sub)
+        if let r = e.resultado, let d = e.dia {
+            if let n = d.noche { resumen(n, d); noche(n, d); signos(d); detalle(n) } else { sinNoche(d) }
+            deuda(d, r)
+            Titulo("Últimas 7 noches")
+            Noches7(dias: Array(r.dias.suffix(7))).frame(height: 194).tarjeta()
+            if let h = r.dormirCerca, let w = r.habitualDespertar {
+                VStack(alignment: .leading, spacing: 5) {
+                    Cabecera(icono: "moon.fill", t: "Esta noche", c: .sue, flecha: false)
+                    Text("Duérmete cerca de las \(F.horaNoche(h))").font(.title3.bold())
+                    Text("Necesitas \(F.duracion(r.necesidadHoy)) y sueles despertar a las \(F.horaNoche(w)).").font(.subheadline).foregroundColor(.sub)
                 }
+                .tarjeta()
             }
         }
     }
@@ -97,8 +115,11 @@ struct SuenoView: View {
             .font(.subheadline.weight(.semibold))
             if let t = Textos.inquietos(n) { Text(t).nota().fixedSize(horizontal: false, vertical: true) }
             RespuestasNoche(n: n, dia: d.dia, sel: $sel)
-            Button(abierto ? "Listo" : "Corregir horario") { withAnimation { abierto.toggle() } }.buttonStyle(BotonAncho(c: .sue, lleno: false))
-            if abierto { corregir(n, d) }
+            // Las de hace más de cuatro meses no se vuelven a calcular al tocar algo.
+            if d.dia >= e.resultado?.dias.first?.dia ?? 0 {
+                Button(abierto ? "Listo" : "Corregir horario") { withAnimation { abierto.toggle() } }.buttonStyle(BotonAncho(c: .sue, lleno: false))
+                if abierto { corregir(n, d) }
+            }
         }
         .tarjeta()
     }
@@ -200,7 +221,7 @@ struct SuenoView: View {
         Group {
             Titulo("Detalle")
             VStack(spacing: 0) {
-                factor("Horas contra necesidad", "\(F.n(n.suficiencia * 100)) %", n.suficiencia, "Anoche necesitabas \(F.duracion(n.necesidad))")
+                factor("Horas contra necesidad", "\(F.n(n.suficiencia * 100)) %", n.suficiencia, "Necesitabas \(F.duracion(n.necesidad))")
                 if let x = n.regularidad { factor("Regularidad", "\(F.n(x * 100)) %", x, "Tus horarios variaron \(F.duracion(n.variacion ?? 0)) esta semana") }
                 else { factor("Regularidad", "--", 0, "Aparece con 3 noches en la semana") }
                 factor("Eficiencia", "\(F.n(n.eficiencia * 100)) %", n.eficiencia, "Aproximada: el reloj no siempre nota los ratos despierto", ultima: n.estres == nil && n.pulsoMedio == nil)
@@ -242,7 +263,7 @@ struct SuenoView: View {
                 }
                 .frame(width: 128, height: 40).accessibilityHidden(true)
             }
-            Text(d.nochesDeuda == 0 ? "Aparece cuando hay noches registradas." : "Acumulada en \(d.nochesDeuda == 14 ? "14 noches" : "\(d.nochesDeuda) \(d.nochesDeuda == 1 ? "noche registrada" : "noches registradas") de las últimas 14"). Rojo es lo que te faltó.").nota()
+            Text(d.nochesDeuda == 0 ? "Aparece cuando hay noches registradas." : "Acumulada en \(d.nochesDeuda == 14 ? "14 noches" : "\(d.nochesDeuda) \(d.nochesDeuda == 1 ? "noche registrada" : "noches registradas") de las últimas 14"). Suma lo que duermes bajo 7 h y baja cuando pasas las 8 h.").nota()
         }
         .tarjeta()
     }

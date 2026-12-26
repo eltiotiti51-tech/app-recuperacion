@@ -112,6 +112,37 @@ if args.count < 2 || args[1] == "pruebas" {
         let ahora = Cal.inicio(20261224) + 21.5 * 3600, x = Demo.crear(ahora), mo = Motor(datos: x.0, registro: x.1, sesiones: x.2, ahora: ahora), r = mo.calcular()
         let viejo = mo.cargas(20261101, 20261130, maximo: r.pulsoMaximo), mismo = r.dias.filter { $0.dia >= 20261101 && $0.dia <= 20261130 && $0.esfuerzo != nil }
         ver("el historial largo da lo mismo que el reciente", viejo.map(\.dia) == mismo.map(\.dia) && zip(viejo, mismo).allSatisfy { abs($0.esfuerzo! - $1.esfuerzo!) < 1e-9 && $0.actividades == $1.actividades }, "\(viejo.count) días")
+        // Sueño, recuperación y estrés por período.
+        func noche(_ d: Dia, _ a: Double, _ horas: Double) -> ResumenDia {
+            var x = ResumenDia(dia: d), n = Noche(a: Cal.inicio(d) + a * 3600, b: Cal.inicio(d) + (a + horas) * 3600, despierto: [], origen: .salud, minutos: horas * 60, eficiencia: 1)
+            n.puntaje = 80; n.necesidad = 480; x.noche = n
+            return x
+        }
+        let z = (14...18).map { noche(20261200 + $0, 1, 6.5) } + [noche(20261221, -1, 7.5), noche(20261222, 1, 7.5), noche(20261223, 0, 8), noche(20261224, 0, 7)]
+        let bs = BalanceSueno(20261221, 20261227, z)
+        ver("promedios del sueño", bs.noches.map(\.dia) == [20261224, 20261223, 20261222, 20261221] && bs.minutos == 450 && bs.saldo == -30 && F.horaExacta(bs.dormir) == "00:00" && F.horaExacta(bs.despertar) == "07:30", "\(F.horaExacta(bs.dormir)) a \(F.horaExacta(bs.despertar))")
+        ver("tendencia del sueño", BalanceSueno.tendencia(.semana, 0, hoy: h, z)?.texto == "Dormiste 1 h más por noche que la semana anterior." && BalanceSueno.tendencia(.semana, 0, hoy: h, Array(z.dropLast())) == nil, BalanceSueno.tendencia(.semana, 0, hoy: h, z)?.texto ?? "nulo")
+        ver("sin noches", BalanceSueno(20250101, 20250131, z).minutos == nil)
+        let br = BalanceRecuperacion(20261201, 20261231, r.dias), rec = r.dias.filter { $0.dia >= 20261201 }.compactMap(\.recuperacion)
+        ver("balance de recuperación", br.niveles.reduce(0, +) == rec.count && abs((br.promedio ?? 0) - Est.media(rec)) < 1e-9 && br.mejor?.v == rec.max() && br.hrv != nil && br.reposo != nil, "\(br.niveles)")
+        let be = BalanceEstres(20261201, 20261231, r.dias)
+        ver("balance de estrés", be.dias >= 20 && be.horas.compactMap { $0 }.count >= 10 && be.minutos.reduce(0, +) > 60 && be.minutos.reduce(0, +) < 1200 && be.horas[3] == nil, "\(be.dias) días, \(be.minutos.map { F.n($0) }), punta \(be.punta ?? -1)")
+        ver("estrés de meses anteriores", r.dias.filter { $0.dia >= 20261101 && $0.dia < 20261201 && $0.estresMedio != nil }.count >= 25)
+        for p in [Periodo.semana, .mes] { print("    ", p.rawValue, BalanceSueno.tendencia(p, 0, hoy: 20261224, r.dias)?.texto ?? "-", BalanceRecuperacion.tendencia(p, 0, hoy: 20261224, r.dias)?.texto ?? "-", BalanceEstres.tendencia(p, 0, hoy: 20261224, r.dias)?.texto ?? "-") }
+        let pas = Motor.pasados(x.0, x.1, x.2, antesDe: 20261201, pasadas: 1).filter { $0.dia >= 20261101 }, igual = r.dias.filter { $0.dia >= 20261101 && $0.dia < 20261201 }
+        ver("los meses antiguos dan lo mismo", pas.map(\.dia) == igual.map(\.dia) && zip(pas, igual).allSatisfy { $0.noche?.minutos == $1.noche?.minutos && abs(($0.recuperacion ?? 0) - ($1.recuperacion ?? 0)) < 3 }, "\(pas.count) días")
+        // La deuda parte bajo las 7 horas y se paga sobre las 8.
+        func deuda(_ horas: [Double]) -> (Double?, Double?) {
+            var g = Registro()
+            for (i, v) in horas.enumerated() { let t = Cal.inicio(Cal.sumar(20261224, i + 1 - horas.count)); g.horarios[Cal.dia(t)] = Horario(a: t, b: t + v * 3600) }
+            let y = Motor(datos: Datos(), registro: g, sesiones: [], ahora: ahora).calcular().hoy
+            return (y?.deuda, y?.noche?.minutos)
+        }
+        let d1 = deuda([7.25, 7.5, 7, 7.9]), d2 = deuda([6, 6.5]), d3 = deuda([9, 6]), d4 = deuda([6, 8.5])
+        ver("entre 7 y 8 horas no hay deuda", d1.0 == 0, "\(d1)")
+        ver("bajo 7 horas sí", d2.0.map { abs($0 - 90) < 1 } == true, "\(d2)")
+        ver("dormir de más no se guarda, pero paga", d3.0.map { abs($0 - 60) < 1 } == true && d4.0.map { abs($0 - 30) < 1 } == true, "\(d3) \(d4)")
+        ver("8 horas son el 100 %", Noche(a: 0, b: 28800, despierto: [], origen: .salud, minutos: 480, eficiencia: 1).suficiencia == 1)
     }
     ver("archivo ajeno se rechaza", (try? Hevy.leer(Data("hola,chao\n1,2\n".utf8))) == nil)
     let lat = stride(from: 0.0, to: 40, by: 1).map { $0 + (Int($0) % 2 == 0 ? 0 : 0.02) }

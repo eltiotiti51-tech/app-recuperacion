@@ -262,6 +262,10 @@ struct ResumenDia: Codable, Identifiable {
     /// Días de pulso en reposo con que se comparó el estrés.
     var estresDias: Int?
     var estresMedio: Double?
+    /// Minutos quieto en estrés bajo, medio y alto.
+    var estresMinutos: [Double]?
+    /// Promedio de cada hora, de 0 a 23.
+    var estresHoras: [Double?]?
     var signos: [Signo]?
     /// Motivo del receso deportivo; vacío si no se anotó, nil si no hay receso.
     var receso: String?

@@ -23,7 +23,10 @@ struct RecuperacionApp: App {
     }
 }
 
-enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas, receso, sobreMi, widgets, habitos, entrenamientos }
+enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas, receso, sobreMi, widgets, habitos, entrenamientos, noches }
+
+/// Una noche ya pasada.
+struct NocheDe: Hashable { let dia: Dia }
 
 struct Raiz: View {
     @EnvironmentObject var e: Estado
@@ -66,9 +69,11 @@ struct Raiz: View {
                     case .widgets: WidgetsView()
                     case .habitos: HabitosView()
                     case .entrenamientos: EntrenamientosView()
+                    case .noches: NochesView()
                     }
                 }
                 .navigationDestination(for: Actividad.self) { ActividadView(a: $0) }
+                .navigationDestination(for: NocheDe.self) { SuenoView(pasada: $0.dia) }
             }
             .tabItem { Label("Resumen", systemImage: "heart.fill") }.tag(0)
             NavigationStack { DiarioView().navigationDestination(for: Ruta.self) { _ in HabitosView() } }.tabItem { Label("Diario", systemImage: "book.closed.fill") }.tag(1)
@@ -80,6 +85,7 @@ struct Raiz: View {
         .onAppear {
             // Para las capturas de prueba.
             if e.demo, ProcessInfo.processInfo.arguments.contains("-detalle"), let a = e.cargas.flatMap(\.actividades).last(where: { $0.km != nil }) { camino.append(a) }
+            if e.demo, ProcessInfo.processInfo.arguments.contains("-pasada") { camino.append(NocheDe(dia: 20261221)) }
         }
     }
 
