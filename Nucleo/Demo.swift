@@ -50,7 +50,7 @@ enum Demo {
             d.respiracion += (0..<6).map { Muestra(t: a + Double($0 + 1) * 3000, v: 14.2 - 0.2 * forma + az.n(0, 0.3)) }
             if k % 9 == 0 { d.vo2.append(Muestra(t: t0 + 70000, v: 47 - Double(k) / 110)) }
             if k % 20 == 0 { d.masaMagra.append(Muestra(t: t0 + 50000, v: 60)) }
-            if bici, !entrena { d.entrenos.append(Entreno(a: ge, b: gf + 2300, nombre: "Bicicleta", fuerza: false, km: 24.6, origen: "Strava")) }
+            if bici, !entrena { d.entrenos.append(Entreno(a: ge, b: gf + 1560, nombre: "Bicicleta", fuerza: false, km: 24.6, origen: "Strava")) }
             if entrena, ge < ahora {
                 let titulo = ["Pecho y tríceps", "Espalda y bíceps", "Hombros"][k % 3]
                 d.entrenos.append(Entreno(a: ge, b: gf, nombre: "Fuerza", fuerza: true, origen: "Apple Watch"))

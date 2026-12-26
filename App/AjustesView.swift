@@ -59,8 +59,7 @@ struct AjustesView: View {
                 LabeledContent("Versión", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
             } header: { Text("Instalación") } footer: { Text("Antes de que venza, instálala encima. No la borres: perderías el diario si no tienes respaldo.") }
         }
-        // Para las capturas de prueba: muestra el final de la lista.
-        .defaultScrollAnchor(ProcessInfo.processInfo.arguments.contains("-abajo") ? .bottom : .top)
+        .modifier(AlFinal())
         .navigationTitle("Ajustes").navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $csv, allowedContentTypes: [.commaSeparatedText, .plainText]) { if case .success(let u) = $0 { e.importar(u) } }
         .background(Color.clear.fileImporter(isPresented: $respaldo, allowedContentTypes: [.json]) { if case .success(let u) = $0 { e.restaurar(u) } })
@@ -86,5 +85,12 @@ struct MancuernasView: View {
             } footer: { Text(e.dudas.isEmpty ? "No queda nada por revisar." : "Estos pesos son cerca de la mitad de lo habitual. Si anotaste una sola mancuerna, se cuentan las dos.") }
         }
         .navigationTitle("Mancuernas").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Para las capturas de prueba: muestra el final de la lista.
+private struct AlFinal: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *), ProcessInfo.processInfo.arguments.contains("-abajo") { content.defaultScrollAnchor(.bottom) } else { content }
     }
 }
