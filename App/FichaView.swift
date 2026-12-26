@@ -43,7 +43,7 @@ struct FichaView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let dia, let r = dia.recuperacion, let q = dia.aportes, !q.isEmpty { AportesView(q: q, r: r) }
+                    if let dia, dia.recuperacion != nil, dia.aportes?.isEmpty == false { AportesView(d: dia) }
                     Text(f.resumen).font(.body).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
                     seccion("Cómo se calcula")
                     VStack(alignment: .leading, spacing: 0) {
@@ -100,105 +100,6 @@ struct FichaView: View {
     }
 
     private func seccion(_ t: String) -> some View { Text(t).font(.headline).padding(.top, 12).padding(.horizontal, 4).accessibilityAddTraits(.isHeader) }
-}
-
-// MARK: Recuperación por partes
-
-struct AportesView: View {
-    let q: [Aporte], r: Double
-    @AppStorage("vistaAportes") private var pasos = false
-
-    static func color(_ n: String) -> Color { n == "HRV" ? .rec : n == "Sueño" ? .sue : .edad }
-
-    var body: some View {
-        let e = Aportes.enteros(q, recuperacion: r), normal = Int(Aportes.normal.rounded())
-        Picker("Vista", selection: $pasos) { Text("Círculo").tag(false); Text("Paso a paso").tag(true) }.pickerStyle(.segmented)
-        if pasos {
-            Cascada(q: q, e: e, normal: normal, r: r).tarjeta()
-        } else {
-            VStack(spacing: 10) {
-                AnilloAportes(q: q) { Centro(F.n(r), "%", Textos.nivel(recuperacion: r), t: 50, c: .recuperacion(r)) }.frame(maxWidth: .infinity)
-                Text("El largo de cada arco es cuánto pesa. La parte llena, qué tan bien amaneciste en eso.").nota().multilineTextAlignment(.center)
-            }
-            .tarjeta()
-            VStack(spacing: 0) {
-                ForEach(q.indices, id: \.self) { i in
-                    HStack(spacing: 12) {
-                        Circle().fill(AportesView.color(q[i].nombre)).frame(width: 11, height: 11)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(q[i].nombre).font(.callout.weight(.semibold))
-                            Text("Pesa \(F.n(q[i].peso * 100)) %").nota()
-                        }
-                        Spacer()
-                        Numero(F.signo(Double(e[i])), "", 21, e[i] == 0 ? .sub : e[i] > 0 ? .rec : .esf)
-                    }
-                    .padding(.vertical, 11).accessibilityElement(children: .combine)
-                    if i < q.count - 1 { Raya() }
-                }
-            }
-            .lista()
-            Text("Un día normal tuyo da \(normal). Hoy: \(([String(normal)] + e.map { $0 < 0 ? "− \(-$0)" : "+ \($0)" }).joined(separator: " ")) = \(F.n(r)).").nota().padding(.horizontal, 4)
-        }
-    }
-}
-
-struct AnilloAportes<C: View>: View {
-    let q: [Aporte]
-    @ViewBuilder var centro: C
-    private struct Tramo: Identifiable { let id: Int; let a: Double; let b: Double; let lleno: Double; let c: Color }
-
-    private var tramos: [Tramo] {
-        var a = 0.0
-        return q.enumerated().map { i, x in
-            defer { a += x.peso }
-            let hueco = q.count > 1 ? 0.026 : 0, ini = a + hueco, fin = a + x.peso - hueco
-            return Tramo(id: i, a: ini, b: fin, lleno: ini + (fin - ini) * x.nivel.entre(0.02, 1), c: AportesView.color(x.nombre))
-        }
-    }
-
-    var body: some View {
-        ZStack {
-            ForEach(tramos) { t in
-                Circle().trim(from: t.a, to: t.b).stroke(t.c.opacity(0.22), style: StrokeStyle(lineWidth: 22, lineCap: .round))
-                Circle().trim(from: t.a, to: t.lleno).stroke(t.c, style: StrokeStyle(lineWidth: 22, lineCap: .round))
-            }
-            .rotationEffect(.degrees(-90)).padding(11)
-            centro
-        }
-        .frame(width: 216, height: 216)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Parte de un día normal y va sumando y restando hasta el puntaje.
-struct Cascada: View {
-    let q: [Aporte], e: [Int], normal: Int, r: Double
-
-    var body: some View {
-        var filas: [(n: String, a: Double, b: Double, t: String, c: Color)] = [("Un día normal tuyo", 0, Double(normal), "\(normal)", .sub)], v = Double(normal)
-        for (x, k) in zip(q, e) {
-            filas.append((x.nombre, min(v, v + Double(k)), max(v, v + Double(k)), F.signo(Double(k)), AportesView.color(x.nombre)))
-            v += Double(k)
-        }
-        filas.append(("Hoy", 0, r, F.n(r) + " %", .recuperacion(r)))
-        // Si nada baja de 30, la escala parte ahí para que se noten los cambios.
-        let bajo = filas.dropFirst().dropLast().map(\.a).min() ?? 0, piso = min(bajo, r) > 40 ? 30.0 : 0
-        return VStack(alignment: .leading, spacing: 13) {
-            ForEach(filas.indices, id: \.self) { i in
-                let f = filas[i]
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack { Text(f.n).font(.subheadline.weight(.medium)); Spacer(); Text(f.t).font(.system(i == filas.count - 1 ? .title3 : .callout, design: .rounded).weight(.semibold)).foregroundColor(i == filas.count - 1 ? f.c : .primary) }
-                    GeometryReader { g in
-                        let w = g.size.width, x = { (p: Double) in CGFloat((max(piso, p) - piso) / (100 - piso)) * w }
-                        Capsule().fill(Color.pista)
-                        RoundedRectangle(cornerRadius: 6).fill(f.c).frame(width: max(4, x(f.b) - x(f.a))).offset(x: x(f.a))
-                    }
-                    .frame(height: 12)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
 }
 
 // MARK: Estado de los datos

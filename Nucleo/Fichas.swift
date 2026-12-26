@@ -43,7 +43,7 @@ struct Ficha: Identifiable {
 
 extension Ficha {
     static let recuperacion = Ficha(id: "recuperacion", titulo: "Recuperación", resumen: "Compara tu mañana con tus propios días anteriores, no con otras personas.",
-        pasos: [Paso("HRV", "Más alta que lo tuyo suma; más baja resta. Pesa la mitad si la mides al despertar."), Paso("Pulso en reposo", "Más bajo que lo tuyo suma."), Paso("Sueño", "Usa el puntaje de la noche.")],
+        pasos: [Paso("HRV", "Más alta que lo tuyo suma; más baja resta. Pesa la mitad si la mides al despertar."), Paso("Pulso en reposo", "Más bajo que lo tuyo suma."), Paso("Sueño", "Usa el puntaje de la noche. Con 75 no suma ni resta."), Paso("Un día normal", "Con todo en lo habitual da 60. Si falta una parte, las otras pesan más.")],
         estudios: [.granero, .ais, .quer], propio: "Cuánto pesa cada parte y los cortes de 34 y 67. Ningún estudio valida este puntaje como tal.", limites: "No es un diagnóstico. Si te sientes mal, hazle caso a tu cuerpo.")
     static let sueno = Ficha(id: "sueno", titulo: "Puntaje de sueño", resumen: "Junta cuánto dormiste, qué tan parejos son tus horarios y cuánto estuviste despierto.",
         pasos: [Paso("50 %: horas", "Lo que dormiste dividido por lo que necesitabas."), Paso("30 %: regularidad", "Cuánto varían la hora de dormirte y la de despertar en 7 días. Cada hora de variación quita 18 puntos."), Paso("20 %: eficiencia", "Qué parte de la noche estuviste dormido.")],

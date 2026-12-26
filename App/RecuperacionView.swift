@@ -40,7 +40,7 @@ struct RecuperacionView: View {
             HStack(spacing: 0) { Titulo("Qué la explica"); Spacer(); Info(.recuperacion, dia: d).padding(.top, 12) }.frame(height: 48)
             VStack(spacing: 0) {
                 fila(Textos.hrv(d), d.hrv, "ms", 0, .rec, d.horaHRV.map { "Medida al despertar, \(F.hora($0))." } ?? Textos.respiro(d) ?? "", r) { $0.hrvMatinal == d.hrvMatinal && ($0.hrvMatinal || $0.hrvNoche == true) ? $0.hrv?.valor : nil }
-                fila("Pulso en reposo, pesa \(d.hrvMatinal ? 25 : 30)\u{00A0}%", d.reposo, "lpm", 0, .rec, "", r) { ($0.noche == nil) == (d.noche == nil) ? $0.reposo?.valor : nil }
+                fila(d.pulsoFaltan == nil ? "Pulso en reposo, pesa \(d.hrvMatinal ? 25 : 30)\u{00A0}%" : "Pulso en reposo, todavía no cuenta", d.reposo, "lpm", 0, .rec, "", r) { ($0.noche == nil) == (d.noche == nil) ? $0.reposo?.valor : nil }
                 sueno(d, r)
                 if d.respiracion != nil { fila("Respiración, solo informativa", d.respiracion, "por min", 1, .ten, "", r, ultima: true) { $0.respiracion?.valor } }
             }

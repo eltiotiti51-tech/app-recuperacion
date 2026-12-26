@@ -315,6 +315,10 @@ struct Motor {
             } else if let v = reposoSalud[d] {
                 r.reposo = metrica(v, base(serieSalud, antesDe: d, piso: 2))
             } else { r.reposoPropio = reposoQuieto(d) }
+            if r.reposo != nil, r.reposo?.z == nil {
+                let serie = nocheReposo[d] != nil ? serieNoche : serieSalud
+                r.pulsoFaltan = max(1, Motor.diasMinimos - serie.filter { $0.d < d && $0.d >= Cal.sumar(d, -150) }.count)
+            }
             if let n = r.noche {
                 func signo(_ t: Signo.Tipo, _ v: Double?, _ serie: [(d: Dia, v: Double)], _ piso: Double, log l: Bool = false) -> Signo? {
                     guard let v else { return nil }

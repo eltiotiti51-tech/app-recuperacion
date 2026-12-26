@@ -63,6 +63,13 @@ final class Estado: ObservableObject {
                 x.ordenar()
                 datos = x
             }
+            // Reloj recién puesto: pocas noches con qué comparar.
+            if ProcessInfo.processInfo.arguments.contains("-nuevo") {
+                var x = datos ?? d
+                x.pulso = x.pulso.filter { $0.t > Cal.inicio(20261222) - 6 * 3600 }
+                x.reposo = []
+                datos = x
+            }
             if ProcessInfo.processInfo.arguments.contains("-recorrer") { registro.despertares = [20261224: [Despertar(t: Cal.inicio(20261224) + 12720, respuesta: .si, minutos: 15)]] }
             if ProcessInfo.processInfo.arguments.contains("-corta") { registro.horarios[20261224] = Horario(a: Cal.inicio(20261224) + 7260, b: Cal.inicio(20261224) + 29460) }
             resultado = Motor(datos: datos ?? d, registro: registro, sesiones: s, ahora: ahora).calcular()

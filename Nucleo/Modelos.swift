@@ -264,6 +264,8 @@ struct ResumenDia: Codable, Identifiable {
     /// Pulso en reposo calculado por Zenit cuando Salud no lo hizo.
     var reposoPropio: Double?
     var aportes: [Aporte]?
+    /// Noches que faltan para que el pulso en reposo cuente.
+    var pulsoFaltan: Int?
     var estresMedio: Double?
     /// Minutos quieto en estrés bajo, medio y alto.
     var estresMinutos: [Double]?

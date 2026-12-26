@@ -163,6 +163,14 @@ if args.count < 2 || args[1] == "pruebas" {
         // Aportes a la recuperación.
         let conA = r.dias.filter { $0.recuperacion != nil }
         ver("los aportes suman la recuperación", conA.allSatisfy { d in let q = d.aportes ?? []; return !q.isEmpty && abs(q.reduce(Aportes.normal) { $0 + $1.puntos } - d.recuperacion!) < 0.01 && abs(q.reduce(0) { $0 + $1.peso } - 1) < 1e-9 && Aportes.enteros(q, recuperacion: d.recuperacion!).reduce(60, +) == Int(d.recuperacion!.rounded()) }, conA.last.map { "\(F.n($0.recuperacion!)): " + $0.aportes!.map { "\($0.nombre) \(F.signo($0.puntos))" }.joined(separator: ", ") } ?? "")
+        let conP = conA.map { ($0, ParteRecuperacion.lista($0)) }
+        ver("cada parte cuadra con el puntaje", conP.allSatisfy { d, q in q.count == 3 && q.reduce(60) { $0 + $1.puntos } == Int(d.recuperacion!.rounded()) && abs(q.reduce(0) { $0 + $1.pesoNormal } - 1) < 1e-9 && abs(q.reduce(0) { $0 + ($1.peso ?? 0) } - 1) < 1e-9 && q.allSatisfy { !$0.explica.isEmpty && !$0.breve.isEmpty } },
+            conP.last!.1.map { "\($0.nombre) \(F.signo(Double($0.puntos))) \($0.breve): \($0.frase)" }.joined(separator: "; "))
+        ver("la barra termina en el puntaje", conP.allSatisfy { d, q in let t = TramoBarra.lista(q); return t[0].b == 60 && t.dropFirst().reduce(60) { $0 + $1.puntos } == Int(d.recuperacion!.rounded()) && t.allSatisfy { $0.a <= $0.b } })
+        var nuevo = x.0; nuevo.pulso = nuevo.pulso.filter { $0.t > Cal.inicio(20261222) - 6 * 3600 }; nuevo.reposo = []
+        let dn = Motor(datos: nuevo, registro: x.1, sesiones: x.2, ahora: ahora).calcular().hoy!, pn = ParteRecuperacion.lista(dn)
+        ver("dice cuándo el pulso no cuenta", pn.count == 3 && !pn[1].cuenta && pn[1].puntos == 0 && (dn.pulsoFaltan ?? 0) > 0 && pn[1].breve.hasPrefix("Falta"), "\(pn.map { "\($0.corto) \($0.breve) \($0.peso.map { F.n($0 * 100) } ?? "no")" }), \(F.n(dn.recuperacion ?? -1))")
+        ver("frase de la recuperación", ParteRecuperacion.titular(77).clave == "17 puntos sobre" && ParteRecuperacion.titular(59).clave == "1 punto bajo" && ParteRecuperacion.titular(60).clave == "un día normal")
         let fi = Ficha.todas(ed, maximo: 191) + Ficha.todas(ep, maximo: 191)
         ver("todas las fichas completas", fi.allSatisfy { !$0.pasos.isEmpty && !$0.propio.isEmpty && !$0.resumen.isEmpty && ($0.id == "ritmo" || !$0.estudios.isEmpty) && $0.estudios.allSatisfy { $0.url.hasPrefix("https://") && URL(string: $0.url) != nil } } && Set(Ficha.todas(ed, maximo: 191).map(\.id)).count == Ficha.todas(ed, maximo: 191).count, "\(fi.count)")
         let es = DatoEstado.lista(r, x.1, x.0, x.2, hoy: 20261224, ahora: ahora)

@@ -90,22 +90,19 @@ jobs:
             done
             echo "en blanco tras 30 s: $1$MODO" | tee -a out/errores.txt
           }
-          TODO="-vistaRecuperacion circulo -vistaSueno circulo -vistaEsfuerzo circulo -vistaEdad circulo"
-          MODO=""; xcrun simctl ui "$ID" appearance light
-          foto edad "-demo -ver edad $TODO"
-          foto recuperacion "-demo -ver recuperacion"
-          foto ficha-recuperacion "-demo -ver recuperacion -ficha recuperacion"
-          xcrun simctl ui "$ID" appearance dark; MODO="-oscuro"
-          foto edad "-demo -ver edad -vistaEdad linea"
-          foto edad-abajo "-demo -ver edad -vistaEdad linea -corrido 460"
-          foto ficha-recuperacion "-demo -ver recuperacion -ficha recuperacion"
-          foto ficha-pasos "-demo -ver recuperacion -ficha recuperacion -vistaAportes YES"
-          foto ficha-edad "-demo -ver edad -ficha edad"
-          foto ficha-esfuerzo "-demo -ver esfuerzo -ficha esfuerzo"
-          foto esfuerzo "-demo -ver esfuerzo"
-          foto sueno "-demo -ver sueno -corrido 900"
-          foto datos "-demo -ver datos"
-          foto resumen "-demo -ver resumen -corrido 500"
+          MODO=""; xcrun simctl ui "$ID" appearance dark
+          foto circulo "-demo -ver recuperacion -ficha recuperacion"
+          foto hrv "-demo -ver recuperacion -ficha recuperacion -parte HRV"
+          foto sueno "-demo -ver recuperacion -ficha recuperacion -parte Sueño"
+          foto pasos "-demo -ver recuperacion -ficha recuperacion -vistaAportes YES"
+          foto nuevo "-demo -ver recuperacion -ficha recuperacion -nuevo"
+          foto nuevo-pulso "-demo -ver recuperacion -ficha recuperacion -nuevo -parte Pulso"
+          foto nuevo-pasos "-demo -ver recuperacion -ficha recuperacion -nuevo -vistaAportes YES"
+          foto malo "-demo -ver recuperacion -ficha recuperacion -signos"
+          foto malo-pasos "-demo -ver recuperacion -ficha recuperacion -signos -vistaAportes YES"
+          xcrun simctl ui "$ID" appearance light; MODO="-claro"
+          foto circulo "-demo -ver recuperacion -ficha recuperacion"
+          foto pasos "-demo -ver recuperacion -ficha recuperacion -vistaAportes YES"
           ls -la out
       - name: Dejar las capturas en la rama salida-pantallas
         if: always()
