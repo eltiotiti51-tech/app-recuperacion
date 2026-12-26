@@ -7,37 +7,54 @@ struct EdadView: View {
         Pantalla(t: "Edad corporal", sub: "Con tus últimos 6 meses") {
             if let x = e.resultado?.edad {
                 VStack(alignment: .leading, spacing: 12) {
-                    if vista == .circulo { circulo(x) } else { Portada(v: F.n(x.estimada, 1), u: "años", palabra: "", c: .edad) }
-                    let d = x.estimada - x.real
-                    Text(abs(d) < 0.1 ? "Igual que tu edad real." : "\(F.n(abs(d), 1)) años \(d < 0 ? "menos" : "más") que tu edad real, \(F.n(floor(x.real))).").font(.callout)
-                    if vista == .linea { escala(x).frame(height: 58) }
-                    Text("La franja es el margen de error: unos 3 años hacia cada lado.").nota()
+                    HStack { Text(x.titular).font(.headline); Spacer(); Info(.edad).frame(height: 24) }
+                    if vista == .circulo { circulo(x) } else { Numero(x.rango, "años", 60, .edad); escala(x).frame(height: 58) }
+                    Text("El punto es lo más probable. Tu edad real, \(F.n(floor(x.real))), \(x.acorde ? "cabe en el rango: no hay una diferencia clara." : "queda fuera del rango.")").font(.callout).fixedSize(horizontal: false, vertical: true)
                 }
                 .tarjeta()
-                if let r = x.ritmo {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .bottom) {
-                            VStack(alignment: .leading) {
-                                Text("Ritmo de envejecimiento").font(.callout.weight(.semibold))
-                                Text("Últimos 30 días contra tus 6 meses").nota()
-                            }
-                            Spacer()
-                            Numero(F.n(r, 1), "x", 34)
-                        }
-                        Regla(pos: (r - 0.5) * 100, c: .edad, bajo: 0, alto: 50, h: 24)
-                        HStack { Text("Más lento"); Spacer(); Text("1,0x"); Spacer(); Text("Más rápido") }.nota()
-                    }
-                    .tarjeta()
-                }
                 Titulo("Qué la mueve")
                 VStack(spacing: 0) {
                     let tope = max(1, x.factores.map { abs($0.anos) }.max() ?? 1)
                     ForEach(x.factores) { f in
-                        Balanza(n: f.nombre, d: f.detalle, v: F.signo(f.anos, 1), u: "años", f: f.anos / tope, c: abs(f.anos) < 0.05 ? .sub : f.anos < 0 ? .rec : .esf, ultima: f.id == x.factores.last?.id)
+                        HStack(spacing: 4) {
+                            Balanza(n: f.nombre, d: f.detalle, v: F.signo(f.anos, 1), u: "años", f: f.anos / tope, c: abs(f.anos) < 0.05 ? .sub : f.anos < 0 ? .rec : .esf, ultima: true)
+                            Info(.factor(f, x)).padding(.trailing, -10)
+                        }
+                        if f.id != x.factores.last?.id { Raya() }
                     }
                 }
                 .lista()
-                if !x.faltan.isEmpty { Text("Todavía no se cuenta: \(x.faltan.joined(separator: ", ").lowercased()). Faltan datos recientes.").nota().padding(.horizontal, 4) }
+                if let q = x.fuera, !q.isEmpty {
+                    Titulo("No cuenta por ahora")
+                    VStack(spacing: 0) {
+                        ForEach(q) { f in
+                            HStack(spacing: 4) {
+                                VStack(alignment: .leading, spacing: 1) { Text(f.nombre).font(.callout.weight(.semibold)); Text(f.detalle).nota() }
+                                Spacer()
+                                Info(.factor(f, x)).padding(.trailing, -10)
+                            }
+                            .padding(.vertical, 6)
+                            if f.id != q.last?.id { Raya() }
+                        }
+                    }
+                    .lista()
+                    NavigationLink(value: Ruta.datos) { Text("Ver qué datos faltan").font(.callout).foregroundColor(.coach) }.padding(.horizontal, 6)
+                }
+                TituloInfo("Ritmo", .ritmo)
+                VStack(alignment: .leading, spacing: 10) {
+                    if let r = x.ritmo {
+                        HStack(alignment: .bottom) {
+                            Text("Últimos 30 días contra tus 6 meses").nota()
+                            Spacer()
+                            Numero(F.n(r, 1), "x", 34)
+                        }
+                        Regla(pos: (r - 0.5) * 100, c: .edad, bajo: 0, alto: 50, h: 24)
+                        HStack { Text("Mejor"); Spacer(); Text("1,0x"); Spacer(); Text("Peor") }.nota()
+                    } else {
+                        Text(x.pausa == true ? "En pausa: hubo receso deportivo en los últimos 30 días." : "Hacen falta más datos de este mes.").font(.callout).foregroundColor(.sub)
+                    }
+                }
+                .tarjeta()
                 if e.registro.receso(e.hoy) == nil, let a = Textos.ayuda(x) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Lo que más ayudaría").font(.subheadline.weight(.semibold)).foregroundColor(.edad)
@@ -49,7 +66,7 @@ struct EdadView: View {
             } else {
                 Vacio(icono: "person", t: "Todavía no se puede estimar", d: e.registro.nacimiento == nil ? "Falta tu fecha de nacimiento. Puedes ponerla en Ajustes." : "Hacen falta más datos de los últimos 6 meses.", c: .edad)
             }
-            Text("Es una estimación propia para ver tendencias, no una medida médica.").nota().padding(.horizontal, 4)
+            Text("Es una estimación para ver tendencias, no una medida médica.").nota().padding(.horizontal, 4)
         }
     }
 
@@ -58,8 +75,8 @@ struct EdadView: View {
         func p(_ a: Double) -> Double { (a - lo) / (hi - lo) }
         return VStack(spacing: 12) {
             VStack(spacing: 0) {
-                Aro(p(x.estimada), lado: 232, banda: p(x.estimada - 3)...p(x.estimada + 3), marca: p(x.real), colorMarca: .primary, giro: 250, color: { _ in .edad }) {
-                    Centro(F.n(x.estimada, 1), "", "años", t: 60)
+                Aro(p(x.estimada), lado: 232, banda: p(x.bajo ?? x.estimada)...p(x.alto ?? x.estimada), marca: p(x.real), colorMarca: .primary, giro: 250, color: { _ in .edad }) {
+                    Centro(x.rango, "", "años", t: 44)
                 }
                 HStack { Text(F.n(lo)); Spacer(); Text(F.n(hi)) }.font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundColor(.sub).frame(width: 176).accessibilityHidden(true)
             }
@@ -73,7 +90,7 @@ struct EdadView: View {
         return Canvas { g, s in
             func p(_ a: Double) -> CGFloat { CGFloat((a - lo) / (hi - lo)) * s.width }
             g.fill(Path(roundedRect: CGRect(x: 0, y: 12, width: s.width, height: 12), cornerRadius: 6), with: .color(.pista))
-            g.fill(Path(roundedRect: CGRect(x: p(x.estimada - 3), y: 12, width: p(x.estimada + 3) - p(x.estimada - 3), height: 12), cornerRadius: 6), with: .color(.edad.opacity(0.42)))
+            g.fill(Path(roundedRect: CGRect(x: p(x.bajo ?? x.estimada), y: 12, width: p(x.alto ?? x.estimada) - p(x.bajo ?? x.estimada), height: 12), cornerRadius: 6), with: .color(.edad.opacity(0.42)))
             g.fill(Path(ellipseIn: CGRect(x: p(x.estimada) - 11.5, y: 6.5, width: 23, height: 23)), with: .color(.tarjeta))
             g.fill(Path(ellipseIn: CGRect(x: p(x.estimada) - 8.5, y: 9.5, width: 17, height: 17)), with: .color(.edad))
             g.fill(Path(roundedRect: CGRect(x: p(x.real) - 1.5, y: 4, width: 3, height: 28), cornerRadius: 1.5), with: .color(.primary))

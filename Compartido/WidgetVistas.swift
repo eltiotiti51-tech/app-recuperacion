@@ -38,7 +38,7 @@ struct Lectura {
             if let x = r.edad {
                 let lo = floor(min(x.real, x.estimada) - 5), hi = ceil(max(x.real, x.estimada) + 5)
                 func q(_ a: Double) -> Double { ((a - lo) / (hi - lo)).entre(0, 1) }
-                (texto, palabra, f, marca, banda) = (F.n(x.estimada, 1), "años", q(x.estimada), q(x.real), q(x.estimada - 3)...q(x.estimada + 3))
+                (texto, palabra, f, marca, banda) = (x.rangoCorto, "años", q(x.estimada), q(x.real), q(x.bajo ?? x.estimada)...q(x.alto ?? x.estimada))
             }
         }
     }
@@ -212,7 +212,7 @@ struct WidgetSemana: View {
         case .sueno: if let n = d?.noche { Tiempo(m: n.minutos, t: 27) } else { Numero("--", "", 38, .sub) }
         case .esfuerzo: Numero(d?.esfuerzo.map { F.n($0, 1) } ?? "--", "de 21", 38, d?.esfuerzo == nil ? .sub : .primary)
         case .estres: Numero(d?.estresMedio.map { F.n($0, 1) } ?? "--", "de 3", 38, d?.estresMedio == nil ? .sub : .primary)
-        case .edad: Numero(r.edad.map { F.n($0.estimada, 1) } ?? "--", "", 38, r.edad == nil ? .sub : .primary)
+        case .edad: Numero(r.edad?.rangoCorto ?? "--", "", 38, r.edad == nil ? .sub : .primary)
         }
     }
 
@@ -232,8 +232,7 @@ struct WidgetSemana: View {
         case .estres: return ["Promedio del día", mejor { $0.estresMedio }.map { "Más alto: \($0)" }].compactMap { $0 }
         case .edad:
             guard let e = r.edad else { return ["Faltan datos"] }
-            let x = e.estimada - e.real
-            return abs(x) < 0.1 ? ["Igual que tu edad real"] : ["\(F.n(abs(x), 1)) años \(x < 0 ? "menos" : "más")", "que tu edad real"]
+            return [e.titular, "Tu edad real: \(F.n(floor(e.real)))"]
         }
     }
 

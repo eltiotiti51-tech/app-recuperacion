@@ -31,11 +31,11 @@ struct EsfuerzoView: View {
                 Portada(v: d.esfuerzo.map { F.n($0, 1) } ?? "--", u: "de 21", palabra: d.esfuerzo.map { Textos.nivel(esfuerzo: $0) } ?? "", c: .esf)
                 Regla(pos: (d.esfuerzo ?? 0) / 21 * 100, c: .esf, bajo: d.meta.map { $0.bajo / 21 * 100 }, alto: d.meta.map { $0.alto / 21 * 100 })
             }
-            Text(Textos.esfuerzo(d)).font(.callout)
+            HStack(alignment: .top) { Text(Textos.esfuerzo(d)).font(.callout); Spacer(minLength: 4); Info(.esfuerzo).padding(.vertical, -11).padding(.trailing, -8) }
             Text("Hasta las \(F.hora(r.calculado))").nota()
         }
         .tarjeta()
-        Titulo("Zonas de hoy")
+        TituloInfo("Zonas de hoy", .zonas(r.pulsoMaximo))
         VStack(alignment: .leading, spacing: 12) {
             ZonasLista(z: d.zonas, maximo: r.pulsoMaximo)
             Text("Cuenta todo el día, no solo lo que entrenaste.").nota()

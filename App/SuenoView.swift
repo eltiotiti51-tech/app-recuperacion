@@ -175,7 +175,7 @@ struct SuenoView: View {
 
     @ViewBuilder private func signos(_ d: ResumenDia) -> some View {
         if let q = d.signos, !q.isEmpty {
-            Titulo("Signos de la noche")
+            TituloInfo("Signos de la noche", .signos)
             VStack(alignment: .leading, spacing: 0) {
                 if let t = Textos.signos(d) {
                     Text(t).font(.callout.weight(d.signosAlerta ? .semibold : .regular)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 14)
@@ -219,7 +219,7 @@ struct SuenoView: View {
 
     private func detalle(_ n: Noche) -> some View {
         Group {
-            Titulo("Detalle")
+            TituloInfo("Detalle", .sueno)
             VStack(spacing: 0) {
                 factor("Horas contra necesidad", "\(F.n(n.suficiencia * 100)) %", n.suficiencia, "Necesitabas \(F.duracion(n.necesidad))")
                 if let x = n.regularidad { factor("Regularidad", "\(F.n(x * 100)) %", x, "Tus horarios variaron \(F.duracion(n.variacion ?? 0)) esta semana") }
@@ -249,7 +249,7 @@ struct SuenoView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Deuda de sueño").font(.callout.weight(.semibold))
+                    HStack(spacing: 0) { Text("Deuda de sueño").font(.callout.weight(.semibold)); Info(.deuda) }.frame(height: 28)
                     if let x = d.deuda { Tiempo(m: x) } else { Numero("--", "", 32, .sub) }
                 }
                 Spacer()

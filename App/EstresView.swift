@@ -27,7 +27,7 @@ struct EstresView: View {
                 if let t = Textos.provisorio(d) { Label(t, systemImage: "gauge.medium").font(.footnote).foregroundColor(.sub) }
             }
             .tarjeta()
-            Titulo("Cómo se repartió el día")
+            TituloInfo("Cómo se repartió el día", .estres)
             reparto(d)
             Respirar()
             Text("Estimado con tu pulso y HRV en reposo, contra \(d.estresDias.map { "\($0) días" } ?? "tus días") anteriores con datos. No mide emociones ni diagnostica.").nota().padding(.horizontal, 4)

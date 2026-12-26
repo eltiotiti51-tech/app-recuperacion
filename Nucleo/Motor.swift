@@ -272,7 +272,7 @@ struct Motor {
             r.deuda = saldos.isEmpty ? nil : saldos.reduce(0) { max(0, $0 - $1) }
 
             // HRV: la de la mañana y, si no hay, el promedio de tres días.
-            var partes: [(peso: Double, z: Double)] = []
+            var partes: [(nombre: String, peso: Double, z: Double)] = []
             var dias0 = 0
             // Respirar sube la HRV: mientras no haya mañanas con qué comparar, o si el valor se dispara, vale más la noche.
             let buenaNoche = (lecturasNoche[d] ?? 0) >= 3
@@ -289,10 +289,10 @@ struct Motor {
                 dias0 = serie.filter { $0.d < d && $0.d >= Cal.sumar(d, -150) }.count
                 if let b = base(serie, antesDe: d, piso: 0.12) {
                     r.hrv = metrica(v, b, registroLog: true)
-                    partes.append((peso, r.hrv!.z!))
+                    partes.append(("HRV", peso, r.hrv!.z!))
                 } else {
                     r.hrv = metrica(v, nil)
-                    if let b = base(diaria, antesDe: d, piso: 0.12) { partes.append((peso, metrica(v, b, registroLog: true).z!.entre(-1, 1))) }
+                    if let b = base(diaria, antesDe: d, piso: 0.12) { partes.append(("HRV", peso, metrica(v, b, registroLog: true).z!.entre(-1, 1))) }
                 }
             }
             if let v = mDia[d], !(buenaNoche && (pocas || salta)) {
@@ -314,7 +314,7 @@ struct Motor {
                 r.reposo = metrica(v, (b?.n ?? 0) >= Motor.diasMinimos ? b : nil)
             } else if let v = reposoSalud[d] {
                 r.reposo = metrica(v, base(serieSalud, antesDe: d, piso: 2))
-            }
+            } else { r.reposoPropio = reposoQuieto(d) }
             if let n = r.noche {
                 func signo(_ t: Signo.Tipo, _ v: Double?, _ serie: [(d: Dia, v: Double)], _ piso: Double, log l: Bool = false) -> Signo? {
                     guard let v else { return nil }
@@ -332,9 +332,9 @@ struct Motor {
                             signo(.respiracion, respDia[d], serieResp, 0.5), signo(.horas, n.minutos / 60, horas, 0.5)].compactMap { $0 }
             }
             let resto = partes.first?.peso == 0.4 ? 0.3 : 0.25
-            if let z = r.reposo?.z { partes.append((resto, -z)) }
+            if let z = r.reposo?.z { partes.append(("Pulso en reposo", resto, -z)) }
             let hayCuerpo = !partes.isEmpty
-            if let n = r.noche { partes.append((resto, (n.puntaje - 75) / 16)) }
+            if let n = r.noche { partes.append(("Sueño", resto, (n.puntaje - 75) / 16)) }
             if let v = respDia[d] { r.respiracion = metrica(v, base(serieResp, antesDe: d, piso: 0.4)) }
             r.diasBase = min(Motor.diasCalibrar, dias0 + (r.hrvMatinal || buenaNoche ? 1 : 0))
             r.calibrando = dias0 < Motor.diasCalibrar
@@ -347,6 +347,7 @@ struct Motor {
                 let z = confianza * partes.reduce(0) { $0 + $1.peso * $1.z.entre(-2.5, 2.5) } / peso
                 let rec = (100 * Est.normal((z * 1.3).entre(-1.8, 1.8) + 0.25)).entre(1, 99)
                 r.recuperacion = rec
+                r.aportes = Aportes.crear(partes.map { ($0.nombre, $0.peso, $0.z.entre(-2.5, 2.5)) }, recuperacion: rec)
                 let c = 4 + 0.11 * rec
                 if r.receso == nil { r.meta = Rango(bajo: (c - 1.5).rounded(), alto: (c + 1.5).rounded()) }
             }
@@ -395,6 +396,16 @@ struct Motor {
             corte = q.first?.dia ?? corte
         }
         return r
+    }
+
+    /// Cuando Salud no calculó el reposo de un día: el tramo bajo del pulso estando quieto. No entra a los puntajes.
+    private func reposoQuieto(_ d: Dia) -> Double? {
+        let a = Cal.inicio(d), b = min(ahora, Cal.inicio(Cal.sumar(d, 1)))
+        let p = datos.pulso.corte(a, b) { $0.t }
+        guard p.count >= 15 else { return nil }
+        let anda = datos.pasos.corte(a - 1800, b) { $0.a }.filter { $0.v / max(1, ($0.b - $0.a) / 60) > 10 }
+        let q = p.filter { m in !anda.contains { $0.a <= m.t && $0.b > m.t - 300 } }.map(\.v)
+        return q.count >= 15 ? Est.percentil(q, 0.1) : nil
     }
 
     /// Menor promedio de 30 minutos seguidos.
@@ -474,53 +485,5 @@ struct Motor {
                 return z.isEmpty ? nil : Est.media(z)
             }
         }
-    }
-
-    // MARK: Edad corporal
-
-    private func edad(_ dias: [ResumenDia]) -> EdadCorporal? {
-        guard let real = edadReal else { return nil }
-        let largo = factores(dias), corto = factores(Array(dias.suffix(30)))
-        guard largo.lista.count >= 4 else { return nil }
-        let suma = largo.lista.reduce(0) { $0 + $1.anos }
-        // El ritmo compara los mismos factores en ambos períodos.
-        var ritmo: Double?
-        let comunes = corto.lista.compactMap { c in largo.lista.first { $0.nombre == c.nombre }.map { (c.anos, $0.anos) } }
-        if comunes.count >= 4 {
-            ritmo = (1 + 0.4 * comunes.reduce(0) { $0 + $1.0 - $1.1 }).entre(0.5, 1.5)
-        }
-        return EdadCorporal(real: real, estimada: real + suma, ritmo: ritmo,
-                            factores: largo.lista.sorted { $0.anos < $1.anos }, faltan: largo.faltan)
-    }
-
-    private func factores(_ dias: [ResumenDia]) -> (lista: [Factor], faltan: [String]) {
-        var r: [Factor] = [], faltan: [String] = []
-        func poner(_ nombre: String, _ v: Double?, _ detalle: (Double) -> String, _ anos: (Double) -> Double) {
-            if let v { r.append(Factor(nombre: nombre, detalle: detalle(v), anos: anos(v))) } else { faltan.append(nombre) }
-        }
-        let t0 = Cal.inicio(dias.first!.dia), semanas = Double(dias.count) / 7
-        let noches = dias.compactMap(\.noche)
-        let conPulso = dias.filter { $0.esfuerzo != nil }.count
-        let zonas = dias.reduce([0.0, 0, 0, 0, 0]) { zip($0, $1.zonas).map(+) }.map { $0 / semanas }
-        let edad = edadReal ?? 30
-        let sano = 46 - 0.25 * max(0, edad - 25)
-
-        poner("VO₂ máx.", datos.vo2.last { $0.t > ahora - 365 * 86400 }?.v, { F.n($0, 0) }) { (-0.2 * ($0 - sano)).entre(-2.5, 2.5) }
-        let fuerza = dias.reduce(0) { $0 + $1.minutosFuerza } / semanas
-        poner("Fuerza", fuerza, { F.duracion($0) + " por semana" }) { (-0.25 * ($0 - 60) / 60).entre(-0.8, 0.4) }
-        let reposo = datos.reposo.filter { $0.t >= t0 }.map(\.v)
-        poner("Pulso en reposo", reposo.count >= 3 ? Est.media(reposo) : nil, { F.n($0, 0) + " lpm" }) { (0.07 * ($0 - 62)).entre(-1.2, 1.5) }
-        if let m = datos.masaMagra.last, let h = datos.altura, h > 1 {
-            poner("Masa magra", m.v, { F.n($0, 0) + " kg" }) { (-0.2 * ($0 / (h * h) - 19)).entre(-0.6, 0.8) }
-        } else { faltan.append("Masa magra") }
-        let suficiente = conPulso >= 5
-        poner("Zonas 1 a 3", suficiente ? zonas[0] + zonas[1] + zonas[2] : nil, { F.duracion($0) + " por semana" }) { (-0.2 * ($0 - 150) / 100).entre(-0.8, 0.4) }
-        poner("Zonas 4 y 5", suficiente ? zonas[3] + zonas[4] : nil, { F.duracion($0) + " por semana" }) { (-0.01 * ($0 - 20)).entre(-0.5, 0.2) }
-        let pasos = dias.map(\.pasos).filter { $0 > 200 }
-        poner("Pasos", pasos.count >= 7 ? Est.media(pasos) : nil, { F.miles($0) + " al día" }) { (-0.1 * ($0 - 7500) / 1000).entre(-0.6, 0.7) }
-        poner("Horas de sueño", noches.count >= 5 ? Est.media(noches.map(\.minutos)) : nil, { F.duracion($0) }) { (0.5 * (7.25 - $0 / 60)).entre(-0.2, 1.2) }
-        let reg = noches.compactMap(\.regularidad)
-        poner("Regularidad", reg.count >= 5 ? Est.media(reg) * 100 : nil, { F.n($0, 0) + " %" }) { (0.04 * (80 - $0)).entre(-0.4, 1.2) }
-        return (r, faltan)
     }
 }

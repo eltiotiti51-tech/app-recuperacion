@@ -76,6 +76,8 @@ final class Estado: ObservableObject {
     var dia: ResumenDia? { resultado?.hoy.flatMap { $0.dia == hoy ? $0 : nil } }
     var dudas: [DudaMancuerna] { Hevy.dudas(sesiones, registro) }
 
+    var estadoDatos: [DatoEstado] { resultado.map { DatoEstado.lista($0, registro, datos, sesiones, hoy: hoy, ahora: demo ? $0.calculado : Date().timeIntervalSince1970) } ?? [] }
+
     // MARK: Salud
 
     func conectar() async {

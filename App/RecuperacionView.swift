@@ -37,7 +37,7 @@ struct RecuperacionView: View {
             } else {
                 Vacio(icono: "heart", t: "Hoy no hay recuperación", d: "Hace falta dormir con el reloj puesto o hacer Respirar 1 minuto al despertar.", c: .rec)
             }
-            Titulo("Qué la explica")
+            HStack(spacing: 0) { Titulo("Qué la explica"); Spacer(); Info(.recuperacion, dia: d).padding(.top, 12) }.frame(height: 48)
             VStack(spacing: 0) {
                 fila(Textos.hrv(d), d.hrv, "ms", 0, .rec, d.horaHRV.map { "Medida al despertar, \(F.hora($0))." } ?? Textos.respiro(d) ?? "", r) { $0.hrvMatinal == d.hrvMatinal && ($0.hrvMatinal || $0.hrvNoche == true) ? $0.hrv?.valor : nil }
                 fila("Pulso en reposo, pesa \(d.hrvMatinal ? 25 : 30)\u{00A0}%", d.reposo, "lpm", 0, .rec, "", r) { ($0.noche == nil) == (d.noche == nil) ? $0.reposo?.valor : nil }

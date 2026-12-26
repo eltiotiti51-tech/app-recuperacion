@@ -261,6 +261,9 @@ struct ResumenDia: Codable, Identifiable {
     var estresBase = false
     /// Días de pulso en reposo con que se comparó el estrés.
     var estresDias: Int?
+    /// Pulso en reposo calculado por Zenit cuando Salud no lo hizo.
+    var reposoPropio: Double?
+    var aportes: [Aporte]?
     var estresMedio: Double?
     /// Minutos quieto en estrés bajo, medio y alto.
     var estresMinutos: [Double]?
@@ -322,6 +325,10 @@ struct Factor: Codable, Identifiable {
     var nombre: String
     var detalle: String
     var anos: Double
+    var valor: Double?
+    var fecha: Double?
+    /// Años antes de descontar lo que el dato tiene de incierto.
+    var bruto: Double?
 }
 
 struct EdadCorporal: Codable {
@@ -330,6 +337,12 @@ struct EdadCorporal: Codable {
     var ritmo: Double?
     var factores: [Factor]
     var faltan: [String]
+    /// Márgenes: dos de cada tres veces el valor real cae adentro.
+    var bajo: Double?
+    var alto: Double?
+    var fuera: [Factor]?
+    /// El ritmo se detiene durante un receso.
+    var pausa: Bool?
 }
 
 // MARK: Fechas

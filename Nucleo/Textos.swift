@@ -178,7 +178,7 @@ enum Textos {
         let malos = e.factores.filter { $0.anos >= 0.1 }.sorted { $0.anos > $1.anos }.prefix(2)
         guard let p = malos.first else { return nil }
         let consejo = ["VO₂ máx.": "Sumar cardio cada semana", "Fuerza": "Entrenar fuerza más seguido", "Pulso en reposo": "Sumar cardio suave", "Masa magra": "Ganar músculo",
-                       "Zonas 1 a 3": "Moverte más a ritmo suave", "Zonas 4 y 5": "Un poco de cardio intenso", "Pasos": "Caminar más", "Horas de sueño": "Dormir más", "Regularidad": "Dormir a la misma hora"]
+                       "Actividad": "Moverte más a ritmo suave", "Pasos": "Caminar más", "Horas de sueño": "Dormir más", "Regularidad": "Dormir a la misma hora"]
         let nombres = Set(malos.map(\.nombre))
         let t = nombres == ["Horas de sueño", "Regularidad"] ? "Dormir más y a la misma hora" : consejo[p.nombre] ?? p.nombre
         let suma = t.contains(" y a la ") ? malos.reduce(0) { $0 + $1.anos } : p.anos
@@ -188,7 +188,7 @@ enum Textos {
     /// Lo que recibe el coach. Solo se envía cuando la persona pregunta.
     static func contexto(_ r: Resultado, _ reg: Registro, _ sesiones: [Sesion]) -> String {
         var s: [String] = []
-        if let e = r.edad { s.append("Edad \(F.n(e.real, 0)). Edad corporal estimada \(F.n(e.estimada, 1)).") }
+        if let e = r.edad { s.append("Edad \(F.n(e.real, 0)). Edad corporal estimada entre \(e.rango) años (\(e.titular.lowercased())).") }
         s.append("Pulso máximo estimado \(F.n(r.pulsoMaximo)). Necesidad de sueño para esta noche \(F.duracion(r.necesidadHoy)).")
         if let d = r.dormirCerca { s.append("Hora sugerida para dormirse: \(F.horaNoche(d)).") }
         if let h = r.dias.last?.dia, let x = reg.receso(h) {

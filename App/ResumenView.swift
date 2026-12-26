@@ -184,7 +184,10 @@ struct ResumenView: View {
             Raya()
             Button { irA(2) } label: { Enlace(icono: "bubble.left.fill", c: .coach, t: "Pregúntale al coach", d: "¿A qué hora me conviene dormir hoy?") }
             Raya()
-            NavigationLink(value: Ruta.edad) { Enlace(icono: "person.fill", c: .edad, t: "Edad corporal", d: "Con tus últimos 6 meses", v: r.edad.map { F.n($0.estimada, 1) }) }
+            NavigationLink(value: Ruta.edad) { Enlace(icono: "person.fill", c: .edad, t: "Edad corporal", d: "Con tus últimos 6 meses", v: r.edad?.rangoCorto) }
+            let faltan = e.estadoDatos.filter { $0.estado == .falta }
+            Raya()
+            NavigationLink(value: Ruta.datos) { Enlace(icono: "checklist", c: .coach, t: "Tus datos", d: faltan.isEmpty ? "Llegó todo lo de hoy" : "Falta: " + faltan.map(\.nombre).joined(separator: ", ")) }
         }
         .buttonStyle(.plain).lista()
     }

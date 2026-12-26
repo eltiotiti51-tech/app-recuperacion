@@ -32,7 +32,7 @@ func mostrar(_ r: Resultado, _ n: Int) {
     }
     print("máximo", F.n(r.pulsoMaximo), "rango", r.rangoRecuperacion.map { "\(F.n($0.bajo))-\(F.n($0.alto))" } ?? "--", "necesidad", F.duracion(r.necesidadHoy), "dormir", r.dormirCerca.map(F.horaNoche) ?? "--")
     if let e = r.edad {
-        print("edad", F.n(e.real, 1), "estimada", F.n(e.estimada, 1), "ritmo", e.ritmo.map { F.n($0, 2) } ?? "--", "faltan", e.faltan)
+        print("edad", F.n(e.real, 1), "estimada", F.n(e.estimada, 1), "ritmo", e.ritmo.map { F.n($0, 2) } ?? "--", "rango", e.rango, "faltan", e.faltan)
         for f in e.factores { print("   ", f.nombre, F.signo(f.anos, 1), f.detalle) }
     }
 }
@@ -142,6 +142,31 @@ if args.count < 2 || args[1] == "pruebas" {
         ver("entre 7 y 8 horas no hay deuda", d1.0 == 0, "\(d1)")
         ver("bajo 7 horas sí", d2.0.map { abs($0 - 90) < 1 } == true, "\(d2)")
         ver("dormir de más no se guarda, pero paga", d3.0.map { abs($0 - 60) < 1 } == true && d4.0.map { abs($0 - 30) < 1 } == true, "\(d3) \(d4)")
+        // Edad corporal.
+        ver("años desde el riesgo", abs(Edad.anos(1.1) - 0.953) < 0.001 && abs(Edad.porPunto - 0.398) < 0.001)
+        let vv = Edad.vo2(41, meses: 6, edad: 25)
+        ver("VO₂ máx. antiguo cuenta en parte", abs(vv.bruto - 2.785) < 0.01 && vv.anos > 0.7 * vv.bruto && vv.anos < 0.78 * vv.bruto && vv.error > 2.1 && vv.error < 2.4 && Edad.percentil(48, 25) == 50 && abs(Edad.percentil(44.05, 25) - 37.5) < 0.01, "\(vv)")
+        ver("fuerza con tope", abs(Edad.fuerza(90) + 0.83) < 0.01 && Edad.fuerza(45) == Edad.fuerza(300) && Edad.fuerza(0) > 0.5)
+        ver("pasos", abs(Edad.pasos(5801) - 0.426) < 0.01 && Edad.pasos(6800) == 0 && Edad.pasos(1000) == 1.5 && Edad.pasos(20000) == -1.5, F.n(Edad.pasos(5801), 2))
+        ver("actividad, reposo y horas", Edad.actividad(150) < -1 && Edad.actividad(600) == Edad.actividad(150) && Edad.reposo(65) == 0 && abs(Edad.reposo(75) - 0.86) < 0.01 && Edad.horas(9) == 0 && abs(Edad.horas(6) - 0.58) < 0.01)
+        let parejo = (1...10).map { noche(20261200 + $0, 0, 8) }, corrido = (1...10).map { noche(20261200 + $0, Double($0 % 2) * 2, 8) }
+        ver("índice de regularidad", Edad.sri(parejo)?.valor == 100 && Edad.sri(parejo)?.pares == 9 && abs((Edad.sri(corrido)?.valor ?? 0) - 66.7) < 0.1 && Edad.sri([]) == nil, "\(Edad.sri(corrido)?.valor ?? -1)")
+        let ed = r.edad!
+        ver("edad con rango", ed.bajo! < ed.estimada && ed.estimada < ed.alto! && abs(ed.factores.reduce(ed.real) { $0 + $1.anos } - ed.estimada) < 1e-9 && ed.ritmo != nil && ed.pausa == nil, "\(ed.rango), \(ed.titular), \(F.n(ed.estimada, 1)): " + ed.factores.map { "\($0.nombre) \(F.signo($0.anos, 1)) \($0.detalle)" }.joined(separator: "; "))
+        var g2 = x.1; g2.recesos = [Receso(desde: 20261212, hasta: nil, motivo: "x")]
+        let er = Motor(datos: x.0, registro: g2, sesiones: x.2, ahora: ahora).calcular().edad!
+        ver("en receso el ritmo se detiene", er.pausa == true && er.ritmo == nil, "\(er.rango)")
+        var poco = x.0; let c30 = Cal.inicio(20261101)
+        poco.vo2 = []; poco.pulso = poco.pulso.filter { $0.t > c30 && Cal.dia($0.t) % 3 == 0 }; poco.reposo = []; poco.sueno = []
+        let ep = Motor(datos: poco, registro: x.1, sesiones: x.2, ahora: ahora).calcular().edad
+        ver("sin reloj no castiga, solo ensancha", ep.map { q in Set(["VO₂ máx.", "Actividad", "Pulso en reposo", "Horas de sueño"]).isSubset(of: Set((q.fuera ?? []).map(\.nombre))) && q.alto! - q.bajo! > ed.alto! - ed.bajo! } == true, ep.map { "\($0.rango): \($0.faltan)" } ?? "nulo")
+        // Aportes a la recuperación.
+        let conA = r.dias.filter { $0.recuperacion != nil }
+        ver("los aportes suman la recuperación", conA.allSatisfy { d in let q = d.aportes ?? []; return !q.isEmpty && abs(q.reduce(Aportes.normal) { $0 + $1.puntos } - d.recuperacion!) < 0.01 && abs(q.reduce(0) { $0 + $1.peso } - 1) < 1e-9 && Aportes.enteros(q, recuperacion: d.recuperacion!).reduce(60, +) == Int(d.recuperacion!.rounded()) }, conA.last.map { "\(F.n($0.recuperacion!)): " + $0.aportes!.map { "\($0.nombre) \(F.signo($0.puntos))" }.joined(separator: ", ") } ?? "")
+        let fi = Ficha.todas(ed, maximo: 191) + Ficha.todas(ep, maximo: 191)
+        ver("todas las fichas completas", fi.allSatisfy { !$0.pasos.isEmpty && !$0.propio.isEmpty && !$0.resumen.isEmpty && ($0.id == "ritmo" || !$0.estudios.isEmpty) && $0.estudios.allSatisfy { $0.url.hasPrefix("https://") && URL(string: $0.url) != nil } } && Set(Ficha.todas(ed, maximo: 191).map(\.id)).count == Ficha.todas(ed, maximo: 191).count, "\(fi.count)")
+        let es = DatoEstado.lista(r, x.1, x.0, x.2, hoy: 20261224, ahora: ahora)
+        ver("estado de los datos", es.map(\.nombre).prefix(5) == ["Noche", "HRV", "Pulso en reposo", "VO₂ máx.", "Reloj puesto"] && es.first?.estado == .completado, es.map { "\($0.nombre): \($0.detalle)" }.joined(separator: "; "))
         ver("8 horas son el 100 %", Noche(a: 0, b: 28800, despierto: [], origen: .salud, minutos: 480, eficiencia: 1).suficiencia == 1)
     }
     ver("archivo ajeno se rechaza", (try? Hevy.leer(Data("hola,chao\n1,2\n".utf8))) == nil)

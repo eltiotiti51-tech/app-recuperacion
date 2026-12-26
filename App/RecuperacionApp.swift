@@ -23,7 +23,7 @@ struct RecuperacionApp: App {
     }
 }
 
-enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas, receso, sobreMi, widgets, habitos, entrenamientos, noches }
+enum Ruta: String, Hashable { case recuperacion, sueno, esfuerzo, estres, edad, ajustes, vistas, mancuernas, receso, sobreMi, widgets, habitos, entrenamientos, noches, datos }
 
 /// Una noche ya pasada.
 struct NocheDe: Hashable { let dia: Dia }
@@ -70,6 +70,7 @@ struct Raiz: View {
                     case .habitos: HabitosView()
                     case .entrenamientos: EntrenamientosView()
                     case .noches: NochesView()
+                    case .datos: DatosView()
                     }
                 }
                 .navigationDestination(for: Actividad.self) { ActividadView(a: $0) }

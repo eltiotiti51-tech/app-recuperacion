@@ -63,7 +63,7 @@ enum Buzon {
             r.dias.append(x)
         }
         r.dormirCerca = 465
-        r.edad = EdadCorporal(real: 24, estimada: 23.4, ritmo: 0.9, factores: [Factor(nombre: "Fuerza", detalle: "", anos: -0.7), Factor(nombre: "Pasos", detalle: "", anos: -0.3), Factor(nombre: "Horas de sueño", detalle: "", anos: 0.4)], faltan: [])
+        r.edad = EdadCorporal(real: 24, estimada: 23.4, ritmo: 0.9, factores: [Factor(nombre: "Fuerza", detalle: "", anos: -0.7), Factor(nombre: "Pasos", detalle: "", anos: -0.3), Factor(nombre: "Horas de sueño", detalle: "", anos: 0.4)], faltan: [], bajo: 21, alto: 26)
         return Foto(resultado: r)
     }()
 }
