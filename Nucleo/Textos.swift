@@ -62,7 +62,7 @@ enum Textos {
     }
 
     static func abierto(_ a: Actividad) -> String? {
-        a.abierto == true ? "Quedó sin detener. Contó hasta las \(F.hora(a.b)), cuando terminaste de verdad." : nil
+        a.abierto == true ? "Quedó sin detener. Contó hasta las \(F.hora(a.b)), cuando paraste o bajó tu pulso." : nil
     }
 
     static func titularSueno(_ n: Noche) -> String {
