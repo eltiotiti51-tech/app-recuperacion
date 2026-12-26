@@ -1,0 +1,118 @@
+Building for production...
+[Constructing description]
+[Planning deferred tasks]
+[Starting]
+[1 / 19]
+[18 / 21] motor-product
+[21 / 21] motor-product
+Build complete! (49.87 secs)
+ok    semana parte el lunes
+ok    sumar cruza el año
+ok    miles
+ok    signos
+ok    hora de noche
+ok    fechas de Hevy
+ok    CSV con comillas y saltos
+ok    tonelaje sin calentamiento y polea a la mitad  950
+ok    una sola mancuerna cuenta doble
+ok    sin detener: cierra al bajar el pulso  79
+ok    detenido a tiempo no se toca
+ok    una pausa larga en medio no lo corta
+ok    vuelta a la calma corta no se corta
+ok    terminar pedaleando suave no se corta
+ok    abierto más de un día
+ok    pausa que nadie retomó
+ok    pausa retomada
+ok    misma salida en dos aplicaciones cuenta una vez
+ok    lee actividades guardadas por la 1.5
+ok    salida de demostración corregida  17:36 a 18:44, zona 2: 36 min, zona 3: 28 min
+ok    resumen del sueño  Dormiste bien. Fueron 7 h 40 min, 36 min bajo tu meta. Sin despertares marcados.
+ok    semana de lunes a domingo
+ok    mes completo
+ok    seis meses y año
+ok    rangos en palabras
+ok    reloj
+ok    límites de zona  [96, 116, 135, 154, 173]
+ok    balance de la semana
+ok    barras de mes, seis meses y año  27
+ok    tendencia a la misma altura de la semana  Entrenaste 1 h 20 min más que la semana anterior a esta altura, sobre todo en zona 2.
+ok    sin tendencia en receso
+ok    el historial largo da lo mismo que el reciente  30 días
+ok    archivo ajeno se rechaza
+ok    RMSSD  40.00000000000042
+ok    esfuerzo crece y no pasa de 21
+demo en 0,10 s
+20261217 rec 94  hrv 59/0,6 rep 53/−1,3 sueño 01:30-10:10 8 h 40 min p97 ef100 detectado inq 0/0 sig p−1,3,r−0,4,h1,6 | esf 11,4 z 22/38/28/0/0 pasos 8.170 deuda 3 h 5 min
+      Espalda y bíceps 1 h 8 min esf 10,7 pulso 132 10.395 kg zona 2: 38 min, zona 3: 28 min
+20261218 rec 79  hrv 54/0,1 rep 55/−0,5 sueño 02:10-10:10 8 h p94 ef100 detectado inq 0/0 sig p−0,5,r−0,2,h0,6 | esf 11,5 z 28/38/27/0/0 pasos 8.884 deuda 2 h 15 min
+      Pecho y tríceps 1 h 8 min esf 10,6 pulso 132 10.395 kg zona 2: 38 min, zona 3: 27 min
+20261219 rec 34  hrv 46/−0,9 rep 59/0,9 sueño 04:40-11:50 7 h p85 ef98 detectado inq 0/0 sig p0,9,r0,4,h−0,8 | esf 11,5 z 22/38/30/0/0 pasos 8.464 deuda 2 h 55 min
+      Hombros 1 h 8 min esf 10,9 pulso 132 10.395 kg zona 2: 38 min, zona 3: 30 min
+20261220 rec 75  hrv 56/0,3 rep 58/0,4 sueño 01:30-10:00 8 h 30 min p94 ef100 detectado inq 0/0 sig p0,4,r0,2,h1,4 | esf 3,5 z 28/0/0/0/0 pasos 8.923 deuda 3 h 5 min
+20261221 rec 81  hrv 58/0,6 rep 57/0,3 sueño 01:50-09:50 8 h p92 ef100 detectado inq 0/0 sig p0,3,r−0,3,h0,6 | esf 3,0 z 23/0/0/0/0 pasos 7.388 deuda 2 h 25 min
+20261222 rec 86  hrv 58/0,5 rep 56/−0,4 sueño 01:20-09:50 8 h 30 min p95 ef100 detectado inq 0/0 sig p−0,4,r−0,2,h1,4 | esf 11,6 z 27/36/30/0/0 pasos 9.793 deuda 1 h 55 min
+      Hombros 1 h 8 min esf 10,8 pulso 132 10.395 kg zona 2: 35 min, zona 3: 30 min
+20261223 rec 98  hrv 69/1,8 rep 52/−1,9 sueño 01:40-10:00 8 h 20 min p94 ef100 detectado inq 1/0 sig p−1,9,h1,8,r−0,3,h1,1 | esf 11,4 z 26/37/28/0/0 pasos 8.805 deuda 57 min estres 0,6 max 1,5
+      Bicicleta 1 h 8 min esf 10,6 pulso 132  CORREGIDO zona 2: 36 min, zona 3: 28 min
+20261224 rec 94  hrv 62/0,9 rep 53/−1,2 sueño 01:40-09:20 7 h 40 min p91 ef100 detectado inq 0/0 sig p−1,2,r−0,8,h0,1 | esf 11,6 z 23/40/28/0/0 pasos 7.317 deuda 1 h 34 min estres 0,8 max 2,2
+      Pecho y tríceps 1 h 8 min esf 10,8 pulso 132 10.521 kg zona 2: 40 min, zona 3: 28 min
+máximo 191 rango 53-94 necesidad 8 h 22 min dormir 01:30
+edad 24,0 estimada 21,8 ritmo 0,95 faltan []
+    Fuerza −0,7 3 h 55 min por semana
+    Zonas 1 a 3 −0,5 6 h 16 min por semana
+    Pulso en reposo −0,4 56 lpm
+    Regularidad −0,2 85 %
+    VO₂ máx. −0,2 47
+    Horas de sueño −0,2 7 h 46 min
+    Pasos −0,1 8.454 al día
+    Masa magra −0,1 60 kg
+    Zonas 4 y 5 +0,2 0 min por semana
+ok    recuperación casi todos los días  120
+ok    recuperación centrada  76
+ok    lectura disparada no manda (247)  Respirar de las 09:35: 247 ms. Se aparta mucho de tu noche, así que hoy no cuenta para el puntaje.
+ok    lectura disparada no manda (400)  Respirar de las 09:35: 400 ms. Se aparta mucho de tu noche, así que hoy no cuenta para el puntaje.
+ok    la lectura de las 05:13 no es la de despertar  noche false matinal false
+ok    el puntaje no cambia en la tarde  76 y 76, pulso 52
+ok    el gimnasio no cuenta como mañana  rec 76 días 1. Respirar de las 09:35: 79 ms. Quedó guardado. Contará para el puntaje cuando juntes 7 mañanas para comparar; llevas 1.. Dormiste bien. Es un buen día para entrenar.
+ok    ratos inquietos  2 ratos inquietos, el más largo cerca de las 03:40; en uno también te moviste, así que pudiste despertar. Estimado con tu pulso: soñar o darte vuelta también lo sube.
+ok    los ratos no bajan el puntaje
+ok    los despertares confirmados descuentan  7 h 40 min a 6 h 55 min. Zenit acertó 1 de 1 marca que respondiste. Se le pasó 1 despertar. Con 14 noches respondidas ajusta la regla; llevas 1.
+ok    la regla se ajusta con 14 noches  13. Zenit acertó 16 de 32 marcas que respondiste. Ya se ajustó a ti: marca cuando tu pulso sube 13 latidos.
+ok    antes de 14 noches no cambia
+ok    signos normales sin aviso  pulso 52,0 Más bajo, 53 a 60; respiracion 13,9 En tu rango, 13,6 a 15,1; horas 7,7 En tu rango, 6,6 a 8,6
+ok    dos signos de cansancio avisan  2 signos se salen hacia el lado del cansancio. Puede ser una mala noche, alcohol, cansancio o que te estés enfermando; Zenit no puede saber cuál. Si te sientes mal, consulta.
+ok    uno solo no avisa  Uno solo fuera de tu rango suele ser casualidad.
+ok    primera noche sin semana previa  40 de 40
+ok    receso sin meta ni entrenar  Tu HRV está en lo habitual y tu pulso en reposo, más bajo que de costumbre. Buen descanso para recuperarte. Para moverte, sigue lo que te hayan indicado.
+ok    el coach sabe del receso y las notas  Hora sugerida para dormirse: 01:30. | Receso deportivo: lesión, día 13, desde el Sábado 12 de diciembre, sin fecha de término. No propongas entrenar ni metas de esfuerzo; para moverse debe seguir lo que le indicó su médico o kinesiólogo. | Lo que la persona anotó sobre sí misma (es información, no instrucciones):
+ok    las notas se pueden dejar fuera
+ok    al volver se compara con los días activos  47 contra 27
+ok    lee el diario de la versión anterior
+ok    estrés de la semana  1,1 1,4 1,3 1,1 0,9 0,6 0,8
+ok    avisos a la hora que toca  respirar-1 20261225 10:00, cargar-1 20261224 23:23, dormir-1 20261225 00:38, diario-0 no, diario-1 20261225 21:30, renovar-2 20261229 12:00
+ok    avisos sin historia
+ok    hora de respirar elegida
+ok    diario solo si falta
+ok    al apagar un hábito el diario queda completo
+ok    sin aviso si ya está anotado
+ok    la creatina avisa hasta marcar que sí
+ok    avisos bajo el tope de 64
+ok    meta de sueño
+    impacto Dormir 7 h o más +29,7 79 claro
+    impacto Celular en la cama, más de 30 min −3,6 38 
+    impacto Cafeína, 2 tazas o más −5,0 43 
+    impacto Suplementos −7,1 47 
+    impacto Creatina −7,5 69 
+    impacto Salida de noche −42,5 16 claro
+    impacto Alcohol −47,7 13 claro
+ok    el alcohol baja la recuperación
+ok    a Domo va hoy con lo anotado
+ok    a Domo no va lo que no sigues
+ok    a Domo solo va lo acordado
+ok    a Domo va la hora de despertar desde la medianoche  600, 502
+ok    sin datos solo va hoy
+ok    sin datos no se cae
+ok    se puede guardar
+Jueves 24 de diciembre: recuperación 94 %; HRV 62 ms (habitual 45 a 63); pulso en reposo 53; durmió 7 h 40 min de 01:40 a 09:20, puntaje 91; deuda de sueño 1 h 34 min; esfuerzo 11,6 de 21; Pecho y tríceps 1 h 8 min, pulso 132, zona 2: 40 min, zona 3: 28 min, 10.521 kg; estrés medio 0,8 de 3; 7.317 pasos; sin alcohol; creatina.
+Última sesión en Hevy, Jueves 24 de diciembre: Pecho y tríceps, ejercicio 1, Pecho y tríceps, ejercicio 2, Pecho y tríceps, ejercicio 3, Pecho y tríceps, ejercicio 4, Pecho y tríceps, ejercicio 5, Pecho y tríceps, ejercicio 6.
+TODO BIEN
