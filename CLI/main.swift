@@ -390,6 +390,7 @@ if args.count < 2 || args[1] == "pruebas" {
         let inf = Diario.influencias(res, ri, hx)
         ver("qué pudo influir", inf.map(\.tipo) == [.alcohol, .dormir, .cafeina] && inf[0].valor == "6 tragos" && inf[0].texto.contains("puntos más abajo") && !inf[1].texto.contains("faltan"), inf.map { "\($0.nombre) \($0.valor): \($0.texto) \($0.noches)" }.joined(separator: " | "))
     }
+    ver("café tarde contra la hora habitual", Diario.tomoTarde(Habitos(cafeina: 2, ultimaTaza: 1050), habitual: 420) == true && Diario.tomoTarde(Habitos(cafeina: 3, ultimaTaza: 600), habitual: 420) == false && Diario.tomoTarde(Habitos(cafeina: 0), habitual: nil) == false && Diario.tomoTarde(Habitos(cafeina: 2), habitual: 420) == nil && (im.listos.first { $0.nombre == Diario.cafeCerca }?.claro != true))
     var dm = d; dm.medidas = (0..<20).map { Muestra(t: Cal.inicio(Cal.sumar(hoyDemo, -$0)) + 9.5 * 3600, v: 58 + Double($0 % 3)) }; dm.ordenar()
     let rm = Motor(datos: dm, registro: r, sesiones: s, ahora: ahora).calcular()
     ver("la medición del reloj solo informa", rm.hoy?.medida?.valor == 58 && rm.hoy?.medida?.rango != nil && rm.hoy?.recuperacion == res.hoy?.recuperacion)

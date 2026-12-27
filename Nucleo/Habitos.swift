@@ -83,8 +83,9 @@ enum Diario {
             return (n.a >= Cal.inicio(d.dia) + 7200, x)
         }, solo: true)
         if reg.seguidos.contains(.cafeina) {
+            let habitual = habitualDormirse(Array(dias.values))
             evaluar(cafeCerca, reg.habitos.compactMap { d, h in
-                guard let s = dias[Cal.sumar(d, 1)], let v = tomoCerca(d, h, s.noche), let x = s.recuperacion else { return nil }
+                guard let v = tomoTarde(h, habitual: habitual), let x = dias[Cal.sumar(d, 1)]?.recuperacion else { return nil }
                 return (v, x)
             })
         }

@@ -21,7 +21,7 @@ struct Influencia: Identifiable {
 }
 
 extension Diario {
-    static let cafeCerca = "Café a menos de 9 h de dormir", dormirTarde = "Dormirte después de las 2:00"
+    static let cafeCerca = "Café tarde", dormirTarde = "Dormirte después de las 2:00"
     static let horasCafe = 9.0
 
     /// Horas entre la última taza de ese día y quedarse dormido.
@@ -31,26 +31,36 @@ extension Diario {
         return x > 0 ? x : nil
     }
 
-    /// Si hubo café cerca de dormir. Sin la hora no se sabe.
-    static func tomoCerca(_ d: Dia, _ h: Habitos, _ n: Noche?) -> Bool? {
-        h.cafeina == 0 ? false : horasSinCafe(d, h, n).map { $0 < horasCafe }
+    /// Hora habitual de dormirse, en minutos desde las 18:00.
+    static func habitualDormirse(_ dias: [ResumenDia]) -> Double? {
+        let v = dias.compactMap { d in d.noche.map { Cal.minutosNoche($0.a, d.dia) } }
+        return v.count >= minimo ? Est.mediana(v) : nil
+    }
+
+    /// Si hubo café a menos de 9 h de la hora habitual de dormir. Se usa la habitual y no la de esa noche,
+    /// porque una trasnoche aleja el café del sueño y lo haría ver bueno.
+    static func tomoTarde(_ h: Habitos, habitual: Double?) -> Bool? {
+        guard let n = h.cafeina else { return nil }
+        if n == 0 { return false }
+        guard let habitual, let m = h.ultimaTaza else { return nil }
+        return habitual - Double(m - 1080) < horasCafe * 60
     }
 
     static func influencias(_ r: Resultado, _ reg: Registro, _ x: ResumenDia) -> [Influencia] {
         let ayer = Cal.sumar(x.dia, -1), h = reg.habitos[ayer], q = impacto(r, reg)
-        func noches(_ n: String) -> String {
+        func noches(_ n: String, _ cuando: String) -> String {
             if let i = q.listos.first(where: { $0.nombre == n }) {
-                return i.claro ? "Esas noches amaneces cerca de \(F.n(abs(i.diferencia))) puntos \(i.diferencia < 0 ? "más abajo" : "más arriba"). Van \(i.con)."
-                    : "En \(i.con) noches no se ve un efecto claro."
+                return i.claro ? "\(cuando), amaneces cerca de \(F.n(abs(i.diferencia))) puntos \(i.diferencia < 0 ? "más abajo" : "más arriba"). Van \(i.con)."
+                    : "\(cuando), no se ve un efecto claro en \(i.con) noches."
             }
             guard let f = q.faltan.first(where: { $0.nombre == n }) else { return "" }
-            return f.con < minimo ? "Llevas \(f.con) de \(minimo) noches para comparar." : "Llevas \(f.sin) de \(minimo) noches sin eso para comparar."
+            return f.con < minimo ? "\(cuando): llevas \(f.con) de \(minimo) noches para comparar." : "Para comparar, llevas \(f.sin) de \(minimo) noches sin eso."
         }
         var s: [Influencia] = []
 
         if reg.seguidos.contains(.alcohol) {
             let t = tragos(r, reg), n = h?.tragos ?? (h?.alcohol == false ? 0 : nil)
-            var valor = "Falta", texto = "Anótalo en el Diario, en el día de ayer.", mias = noches("Alcohol")
+            var valor = "Falta", texto = "Anótalo en el Diario, en el día de ayer.", mias = noches("Alcohol", "Cuando tomas alcohol")
             if let n {
                 valor = n == 0 ? "Nada" : "\(n) \(n == 1 ? "trago" : "tragos")"
                 texto = n == 0 ? "Ayer no tomaste." : n == 1 ? "Un trago suele notarse poco." : n < 5 ? "Suele subir tu pulso y bajar tu HRV esa noche." : "Suele notarse harto en tu pulso y tu HRV."
@@ -71,7 +81,7 @@ extension Diario {
                 let k = Cal.minutosNoche(n.a, x.dia) - Est.mediana(v)
                 texto = abs(k) < 30 ? "Cerca de tu hora habitual." : "\(F.duracion(abs(k))) más \(k > 0 ? "tarde" : "temprano") que lo habitual."
             }
-            s.append(Influencia(tipo: .dormir, nombre: "Hora de dormir", valor: F.hora(n.a), texto: texto, noches: noches(dormirTarde)))
+            s.append(Influencia(tipo: .dormir, nombre: "Hora de dormir", valor: F.hora(n.a), texto: texto, noches: noches(dormirTarde, "Cuando te duermes después de las 2:00")))
         }
 
         if reg.seguidos.contains(.cafeina) {
@@ -88,7 +98,7 @@ extension Diario {
                         : antes + ": puede quitarte sueño profundo."
                 } else { texto = "Sin la hora en que te dormiste no se puede comparar." }
             }
-            s.append(Influencia(tipo: .cafeina, nombre: "Cafeína", valor: valor, texto: texto, noches: noches(cafeCerca)))
+            s.append(Influencia(tipo: .cafeina, nombre: "Cafeína", valor: valor, texto: texto, noches: noches(cafeCerca, "Con café tarde")))
         }
         return s
     }
@@ -104,7 +114,7 @@ extension Estudio {
 extension Ficha {
     static let cafeina = Ficha(id: "cafeina", titulo: "Cafeína", resumen: "Importan la hora de la última taza y cuántas tomaste.",
         pasos: [Paso("Tapa el cansancio", "Bloquea la señal que te da sueño durante el día."), Paso("Se va lento", "En la noche queda parte de lo que tomaste en la tarde."), Paso("Quita sueño profundo", "Con 400 mg, casi 4 tazas, pasó hasta tomándolos 12 horas antes de dormir. Con 100 mg, cerca de una, no se notó ni 4 horas antes."), Paso("Una taza", "Un café de unos 250 ml, con 107 mg de cafeína.")],
-        estudios: [.cafeDosis, .cafeResumen, .weibel], propio: "Comparar tus noches con café a menos de 9 horas de dormir contra las demás.", limites: "Cada cuerpo elimina la cafeína a su ritmo, y los estudios no coinciden del todo cuando es una sola taza.")
+        estudios: [.cafeDosis, .cafeResumen, .weibel], propio: "En Impacto, café tarde es el que tomas a menos de 9 horas de tu hora habitual de dormir. Usa la habitual para que una trasnoche no confunda la comparación.", limites: "Cada cuerpo elimina la cafeína a su ritmo, y los estudios no coinciden del todo cuando es una sola taza.")
     static let dormirTarde = Ficha(id: "dormir", titulo: "Hora de dormir", resumen: "Acostarte más tarde que lo tuyo puede dejar tu pulso más alto, aunque duermas tus horas.",
         pasos: [Paso("De dónde sale", "Del momento en que tu reloj te detectó dormido. No tienes que anotarla."), Paso("Tu hora habitual", "La del medio de tus últimas 28 noches."), Paso("Dormirte tarde", "En Impacto se comparan las noches en que te dormiste después de las 2:00.")],
         estudios: [.faust, .windred], propio: "El corte de las 2:00 y avisar desde 30 minutos de diferencia.", limites: "Muestra una relación, no una causa: esas noches también sueles dormir menos.")
