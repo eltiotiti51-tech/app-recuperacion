@@ -80,11 +80,11 @@ jobs:
           lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           foto() {
             lim 15 xcrun simctl terminate "$ID" cl.casanueva.recuperacion 2>/dev/null || true
-            PID=$(lim 40 xcrun simctl launch "$ID" cl.casanueva.recuperacion ${2:--demo -ver $1} | awk '{print $2}')
+            PID=$(lim 150 xcrun simctl launch "$ID" cl.casanueva.recuperacion ${2:--demo -ver $1} | awk '{print $2}')
             # El simulador abre lento: espera a que haya algo en pantalla (una captura vacía pesa poco).
             for i in $(seq 1 10); do
               sleep 3
-              kill -0 "$PID" || { echo "se cerró: $1" | tee -a out/errores.txt; return; }
+              kill -0 "$PID" || { echo "se cerró: $1 (proceso: ${PID:-no partió a tiempo})" | tee -a out/errores.txt; return; }
               lim 20 xcrun simctl io "$ID" screenshot --type=jpeg "out/$1$MODO.jpg" >/dev/null 2>&1 || true
               [ -f "out/$1$MODO.jpg" ] || continue
               [ "$(stat -f %z "out/$1$MODO.jpg")" -gt 85000 ] && { echo "$1$MODO: $((i * 3)) s" >> out/tiempos.txt; sleep 8; lim 20 xcrun simctl io "$ID" screenshot --type=jpeg "out/$1$MODO.jpg" >/dev/null 2>&1 || true; return; }
@@ -92,9 +92,13 @@ jobs:
             echo "en blanco tras 30 s: $1$MODO" | tee -a out/errores.txt
           }
           MODO=""; xcrun simctl ui "$ID" appearance dark
-          foto diario "-demo -ver diario"
-          foto influir "-demo -ver recuperacion -ficha recuperacion -signos -sinCirculo"
+          lim 200 xcrun simctl launch "$ID" cl.casanueva.recuperacion -demo || true; sleep 25
           foto resumen "-demo"
+          foto diario "-demo -ver diario -cafe"
+          foto malo "-demo -ver recuperacion -ficha recuperacion -signos -tragos"
+          foto influir "-demo -ver recuperacion -ficha recuperacion -signos -tragos -sinCirculo"
+          foto cafeina "-demo -ver recuperacion -ficha recuperacion -signos -tragos -influencia cafeina"
+          foto tragos "-demo -ver diario-impacto -tragos -corrido 420"
           ls -la out
       - name: Dejar las capturas en la rama salida-pantallas
         if: always()

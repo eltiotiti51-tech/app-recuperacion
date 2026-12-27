@@ -68,6 +68,11 @@ final class Estado: ObservableObject {
                 let q = Motor(datos: datos ?? d, registro: registro, sesiones: sesiones, ahora: ahora).calcular().dias.suffix(88).filter { $0.recuperacion != nil }.sorted { $0.recuperacion! < $1.recuperacion! }
                 for (i, x) in q.enumerated() { registro.habitos[Cal.sumar(x.dia, -1), default: Habitos()].anotar(tragos: i < 6 ? 6 : i < 13 ? 3 : (20..<28).contains(i) ? 1 : 0) }
             }
+            if ProcessInfo.processInfo.arguments.contains("-cafe") {
+                registro.habitos[20261224, default: Habitos()].cafeina = 3
+                registro.habitos[20261224]?.ultimaTaza = 930
+                registro.habitos[20261224]?.anotar(tragos: 2)
+            }
             // Reloj recién puesto: pocas noches con qué comparar.
             if ProcessInfo.processInfo.arguments.contains("-nuevo") {
                 var x = datos ?? d
