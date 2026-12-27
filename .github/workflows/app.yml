@@ -106,4 +106,4 @@ jobs:
           mkdir -p out; tail -60 build.log > out/final.txt || true
           cd out && git init -q -b salida-pantallas && git config user.name Claude && git config user.email noreply@anthropic.com
           git add -A && git commit -qm "Pantallas con datos inventados"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" salida-pantallas
+          for k in 1 2 3 4 5; do git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" salida-pantallas && break; sleep 20; done
