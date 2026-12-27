@@ -375,9 +375,9 @@ if args.count < 2 || args[1] == "pruebas" {
     rw.sumarReloj(tragos: trg, cafeina: [caf[0]], desde: ay)
     ver("borrar en el reloj resta", rw.habitos[ay]!.tragos == 5 && rw.habitos[ay]!.cafeina == 2 && rw.habitos[ay]!.ultimaTaza == 540)
     // Salida ya no se anota, pero los diarios y ajustes antiguos se siguen leyendo.
-    let viejo = try JSONDecoder().decode([Habito].self, from: Data(#"["salida","creatina"]"#.utf8))
-    var rv = r; rv.apagados = viejo
-    ver("salida ya no se sigue", viejo.count == 2 && !r.seguidos.contains(.salida) && rv.seguidos == [.alcohol, .cafeina, .pantalla, .suplementos] && Plan.ids.contains("habito-salida-0"))
+    let apagadosAntes = try JSONDecoder().decode([Habito].self, from: Data(#"["salida","creatina"]"#.utf8))
+    var rv = r; rv.apagados = apagadosAntes
+    ver("salida ya no se sigue", apagadosAntes.count == 2 && !r.seguidos.contains(.salida) && rv.seguidos == [.alcohol, .cafeina, .pantalla, .suplementos] && Plan.ids.contains("habito-salida-0"))
     let nombres = (im.listos + []).map(\.nombre)
     ver("dormir tarde sale solo", nombres.contains(Diario.dormirTarde) && nombres.contains(Diario.cafeCerca) && !nombres.contains("Salida de noche"), nombres.joined(separator: ", "))
     if let hx = res.hoy, let nx = hx.noche {
