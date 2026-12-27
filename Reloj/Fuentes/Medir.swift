@@ -35,7 +35,7 @@ struct PulsoView: View {
 
     private func resultado(_ v: Double) -> some View {
         let x = Contra("pulso", v, unidad: "lpm", mejorBajo: true, margen: 2)
-        return VStack(spacing: 8) { Anillo(f: 1, c: .rosa) { Cifra(v: "\(Int(v.rounded()))", d: "lpm") }; Text(x.texto).font(.system(size: 15, weight: .medium)).foregroundColor(x.c) }
+        return VStack(spacing: 8) { Anillo(f: 1, c: .rosa) { Cifra(v: "\(Int(v.rounded()))", d: "lpm") }; Text(x.texto).font(.system(size: 14, weight: .medium)).foregroundColor(x.c).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
     }
 
     private func avanzar() {
@@ -69,7 +69,7 @@ struct DePieView: View {
         Group {
             if let r = listo {
                 VStack(spacing: 6) {
-                    Anillo(f: min(1, (r.1 - r.0) / 40), c: .rosa) { Cifra(v: String(format: "%+d", Int((r.1 - r.0).rounded())), d: "al pararte", t: 38) }
+                    Anillo(f: min(1, (r.1 - r.0) / 40), c: .rosa, ancho: 11) { Cifra(v: String(format: "%+d", Int((r.1 - r.0).rounded())), d: "al pararte", t: 38) }
                     Par(a: ("Acostado", "\(Int(r.0.rounded()))"), b: ("De pie", "\(Int(r.1.rounded()))"))
                 }
             } else if let i = inicio {
@@ -155,7 +155,7 @@ struct ReflejosView: View {
         let v = Historial.mediana(tiempos), n = tiempos.filter { $0 > corte }.count, x = Contra("reflejos", v, unidad: "ms", mejorBajo: true, margen: 12)
         VStack(spacing: 5) {
             Anillo(f: (600 - v) / 450, c: .rosa) { Cifra(v: "\(Int(v.rounded()))", d: "ms", t: 40) }
-            Text(x.texto).font(.system(size: 15, weight: .medium)).foregroundColor(x.c)
+            Text(x.texto).font(.system(size: 14, weight: .medium)).foregroundColor(x.c).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text(n == 1 ? "1 distracción" : "\(n) distracciones").font(.system(size: 13)).foregroundColor(.gris)
         }
     }
@@ -227,7 +227,7 @@ struct BajadaView: View {
         Group {
             if let r = listo {
                 VStack(spacing: 6) {
-                    Anillo(f: min(1, (r.0 - r.1) / 60), c: .verde) { Cifra(v: "−\(Int((r.0 - r.1).rounded()))", d: "en 1 minuto", t: 38) }
+                    Anillo(f: min(1, (r.0 - r.1) / 60), c: .verde, ancho: 11) { Cifra(v: "−\(Int((r.0 - r.1).rounded()))", d: "en 1 minuto", t: 38) }
                     Par(a: ("Al parar", "\(Int(r.0.rounded()))"), b: ("Después", "\(Int(r.1.rounded()))"))
                 }
             } else if let i = inicio {

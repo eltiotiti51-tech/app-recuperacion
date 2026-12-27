@@ -20,10 +20,15 @@ struct Anillo<C: View>: View {
     var f: Double, c: Color, ancho: CGFloat = 13
     @ViewBuilder var centro: C
     var body: some View {
-        ZStack {
-            Circle().stroke(c.opacity(0.2), lineWidth: ancho)
-            Circle().trim(from: 0, to: min(1, max(0.001, f))).stroke(c, style: StrokeStyle(lineWidth: ancho, lineCap: .round)).rotationEffect(.degrees(-90))
-            centro.padding(ancho + 3)
+        GeometryReader { g in
+            let d = min(g.size.width, g.size.height)
+            ZStack {
+                Circle().stroke(c.opacity(0.2), lineWidth: ancho)
+                Circle().trim(from: 0, to: min(1, max(0.001, f))).stroke(c, style: StrokeStyle(lineWidth: ancho, lineCap: .round)).rotationEffect(.degrees(-90))
+                // El texto nunca pisa el anillo.
+                centro.frame(width: max(20, (d - ancho) * 0.76))
+            }
+            .frame(width: d, height: d).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(ancho / 2)
     }
@@ -53,7 +58,7 @@ struct Cifra: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(v).font(.system(size: t, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-            if !d.isEmpty { Text(d).font(.system(size: 14, weight: .medium)).foregroundColor(c).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8) }
+            if !d.isEmpty { Text(d).font(.system(size: 14, weight: .medium)).foregroundColor(c).lineLimit(1).minimumScaleFactor(0.6) }
         }
     }
 }
@@ -84,8 +89,8 @@ struct Antes: View {
     let partir: () -> Void
     var body: some View {
         ScrollView {
-            VStack(spacing: 10) {
-                Icono(n: icono, lado: 34).foregroundColor(c).padding(.top, 4)
+            VStack(spacing: 8) {
+                Icono(n: icono, lado: 28).foregroundColor(c)
                 Text(error ?? texto).font(.system(size: 15)).foregroundColor(error == nil ? .white : .ambar).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 Button(boton, action: partir).buttonStyle(Boton(c: c))
             }

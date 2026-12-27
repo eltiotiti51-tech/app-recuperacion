@@ -91,8 +91,11 @@ struct Inicio: View {
 
     /// Enlaces sin dibujo, para abrir una función desde el anillo.
     private var directos: some View {
+        Group {
+        NavigationLink(tag: "anotar", selection: $abierta) { AnotarView() } label: { EmptyView() }.buttonStyle(.plain).opacity(0).accessibilityHidden(true)
         ForEach(Funcion.allCases.filter(\.lista)) { f in
             NavigationLink(tag: f.rawValue, selection: $abierta) { f.vista } label: { EmptyView() }.buttonStyle(.plain).opacity(0).accessibilityHidden(true)
+        }
         }
     }
 
@@ -188,12 +191,12 @@ struct SiestaView: View {
                 VStack(spacing: 10) { Icono(n: "luna", lado: 40).foregroundColor(.morado); Text("Hora de despertar").font(.headline); Button("Listo") { s.parar() }.buttonStyle(Boton(c: .morado)) }
             } else if let f = Demo.fase == "midiendo" ? ahora.addingTimeInterval(1100) : s.hasta, f > ahora {
                 VStack(spacing: 6) {
-                    Anillo(f: f.timeIntervalSince(ahora) / (Double(s.minutos) * 60), c: .morado) { Cifra(v: reloj(f.timeIntervalSince(ahora)), d: "Hasta \(hora(f))", t: 32) }
+                    Anillo(f: f.timeIntervalSince(ahora) / (Double(s.minutos) * 60), c: .morado, ancho: 11) { Cifra(v: reloj(f.timeIntervalSince(ahora)), d: "Hasta \(hora(f))", t: 32) }
                     Button("Cancelar") { s.parar() }.font(.system(size: 15, weight: .medium)).foregroundColor(.gris).buttonStyle(.plain).frame(height: 24)
                 }
             } else {
                 VStack(spacing: 6) {
-                    Cifra(v: "\(s.minutos)", d: "minutos. Gira la corona", t: 48)
+                    Cifra(v: "\(s.minutos) min", d: "Gira la corona", t: 48)
                     if let e = s.error { Text(e).font(.system(size: 13)).foregroundColor(.ambar).multilineTextAlignment(.center) }
                     Button("Dormir") { s.empezar() }.buttonStyle(Boton(c: .morado))
                 }

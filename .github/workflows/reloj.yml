@@ -56,8 +56,9 @@ jobs:
           foto() { n=$1; shift; lim 15 xcrun simctl terminate "$ID" cl.casanueva.zenit.reloj || true; lim 60 xcrun simctl launch "$ID" cl.casanueva.zenit.reloj -demo "$@"; sleep 9; lim 30 xcrun simctl io "$ID" screenshot --type=png "out/$n.png" || true; }
           foto inicio -hora 7; foto inicio -hora 7
           foto noche -hora 22
+          foto siesta-inicio -hora 14
           foto medir -ver Medir
-          foto anotar -ver Anotar
+          foto anotar -ver anotar
           foto pulso -ver pulso
           foto pulso-midiendo -ver pulso -fase midiendo
           foto pulso-listo -ver pulso -fase listo
