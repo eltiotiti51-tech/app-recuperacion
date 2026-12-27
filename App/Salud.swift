@@ -7,7 +7,8 @@ struct Salud {
 
     static let cantidades: [HKQuantityTypeIdentifier] = [
         .heartRate, .heartRateVariabilitySDNN, .restingHeartRate, .respiratoryRate, .vo2Max,
-        .distanceCycling, .distanceWalkingRunning, .stepCount, .activeEnergyBurned, .leanBodyMass, .bodyMass, .height
+        .distanceCycling, .distanceWalkingRunning, .stepCount, .activeEnergyBurned, .leanBodyMass, .bodyMass, .height,
+        .numberOfAlcoholicBeverages, .dietaryCaffeine
     ]
 
     func pedirPermiso() async throws {
@@ -16,6 +17,21 @@ struct Salud {
         Salud.cantidades.forEach { tipos.insert(HKQuantityType($0)) }
         if let n = HKObjectType.characteristicType(forIdentifier: .dateOfBirth) { tipos.insert(n) }
         try await almacen.requestAuthorization(toShare: [], read: tipos)
+    }
+
+    static let diasReloj = 14
+
+    /// Si una versión nueva lee algo que todavía no se ha preguntado.
+    func faltaPreguntar() async -> Bool {
+        let tipos = Set(Salud.cantidades.map { HKQuantityType($0) as HKObjectType })
+        return (try? await almacen.statusForAuthorizationRequest(toShare: [], read: tipos)) == .shouldRequest
+    }
+
+    /// La app del reloj marca sus mediciones para distinguirlas del pulso de todo el día.
+    private func mediciones(_ desde: Date) async throws -> [Muestra] {
+        let p = NSCompoundPredicate(andPredicateWithSubpredicates: [HKQuery.predicateForSamples(withStart: desde, end: nil), HKQuery.predicateForObjects(withMetadataKey: "ZenitMedicion")])
+        let q = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.heartRate), predicate: p)], sortDescriptors: [SortDescriptor(\.startDate)])
+        return try await q.result(for: almacen).map { Muestra(t: $0.startDate.timeIntervalSince1970, v: $0.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))) }
     }
 
     enum Falla: LocalizedError {
@@ -43,6 +59,11 @@ struct Salud {
         async let entrenos = entrenamientos(desde)
         async let atencion = respirar(desde)
         async let hrv = variabilidad()
+        // Lo que se anota o mide en el reloj. Sin estos permisos lo demás sigue funcionando.
+        let dosSemanas = Calendar.current.date(byAdding: .day, value: -Salud.diasReloj, to: Date())!
+        async let tragos = try? muestras(.numberOfAlcoholicBeverages, .count(), dosSemanas)
+        async let cafeina = try? muestras(.dietaryCaffeine, .gramUnit(with: .milli), dosSemanas)
+        async let medidas = try? mediciones(desde)
 
         var d = Datos()
         d.pulso = try await pulso
@@ -58,6 +79,9 @@ struct Salud {
         d.entrenos = try await entrenos
         d.hrv = try await hrv
         d.atencion = await atencion
+        d.tragos = await tragos ?? []
+        d.cafeina = await cafeina ?? []
+        d.medidas = await medidas ?? []
         d.ordenar()
         return d
     }

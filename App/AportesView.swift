@@ -29,7 +29,7 @@ struct AportesView: View {
         AnilloPartes(q: q, foco: foco, elegir: elegir) {
             if let x {
                 VStack(spacing: 2) {
-                    Numero(x.cuenta ? F.signo(Double(x.puntos)) : "--", "", 50, x.cuenta ? .primary : .sub)
+                    Numero(x.cuenta ? F.signo(Double(x.puntos)) : "--", "", 50, !x.cuenta ? .sub : x.puntos < 0 ? .mal : .primary)
                     Text(x.corto).font(.subheadline.weight(.semibold)).foregroundColor(x.cuenta ? AportesView.color(x.nombre) : .sub)
                     Text(x.peso.map { "hoy pesa \(F.n($0 * 100)) %" } ?? "hoy no cuenta").font(.caption).foregroundColor(.sub)
                 }
@@ -50,7 +50,8 @@ struct AportesView: View {
     private func titular(_ x: ParteRecuperacion?, _ r: Double) -> Text {
         if let x { return Text(x.frase) }
         let t = ParteRecuperacion.titular(r)
-        return Text(t.antes) + Text(t.clave).foregroundColor(.recuperacion(r)) + Text(t.despues)
+        let k = r.rounded() - Aportes.normal.rounded()
+        return Text(t.antes) + Text(t.clave).foregroundColor(k < 0 ? .mal : .rec) + Text(t.despues)
     }
 }
 
@@ -114,7 +115,7 @@ private struct Tarjetita: View {
         let c: Color = p.cuenta ? AportesView.color(p.nombre) : .sub
         VStack(alignment: .leading, spacing: 3) {
             Image(systemName: p.icono).font(.system(size: 17, weight: .semibold)).foregroundColor(c).frame(height: 22)
-            Numero(p.cuenta ? F.signo(Double(p.puntos)) : "--", "", 22, p.cuenta ? .primary : .sub).padding(.top, 2)
+            Numero(p.cuenta ? F.signo(Double(p.puntos)) : "--", "", 22, !p.cuenta ? .sub : p.puntos < 0 ? .mal : .primary).padding(.top, 2)
             Text(p.corto).font(.footnote.weight(.semibold))
             Text(p.breve).font(.caption).foregroundColor(.sub).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -168,7 +169,7 @@ struct PasoAPaso: View {
             fila("calendar", .sub, "Un día normal tuyo", "Todo en lo habitual", "\(Int(Aportes.normal.rounded()))", .primary)
             ForEach(q) { p in
                 Raya()
-                fila(p.icono, p.cuenta ? AportesView.color(p.nombre) : .sub, p.nombre, detalle(p), p.cuenta ? F.signo(Double(p.puntos)) : "--", p.cuenta ? AportesView.color(p.nombre) : .sub)
+                fila(p.icono, p.cuenta ? AportesView.color(p.nombre) : .sub, p.nombre, detalle(p), p.cuenta ? F.signo(Double(p.puntos)) : "--", !p.cuenta ? .sub : p.puntos < 0 ? .mal : AportesView.color(p.nombre))
             }
         }
         .lista()
@@ -226,7 +227,7 @@ private struct BarraPasos: View {
     @ViewBuilder private func etiqueta(_ i: Int) -> some View {
         if i > 0, ancho(i) >= 20 {
             let medio: CGFloat = (x(t[i].a) + x(t[i].b)) / 2
-            Text(F.signo(Double(t[i].puntos))).font(.system(.footnote, design: .rounded).weight(.bold)).foregroundColor(AportesView.color(t[i].nombre))
+            Text(F.signo(Double(t[i].puntos))).font(.system(.footnote, design: .rounded).weight(.bold)).foregroundColor(t[i].puntos < 0 ? .mal : AportesView.color(t[i].nombre))
                 .fixedSize().frame(width: 44).offset(x: medio - 21, y: 2)
         }
     }

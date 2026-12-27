@@ -111,8 +111,12 @@ final class Estado: ObservableObject {
         guard conectado, !demo, !cargando, forzar || Date().timeIntervalSince(ultima) > 60 else { return }
         cargando = true
         defer { cargando = false }
+        if UIApplication.shared.applicationState == .active, await salud.faltaPreguntar() { try? await salud.pedirPermiso() }
         do {
-            datos = try await salud.leer()
+            let nuevos = try await salud.leer()
+            datos = nuevos
+            var reg = registro
+            if reg.sumarReloj(tragos: nuevos.tragos, cafeina: nuevos.cafeina, desde: Cal.sumar(hoy, 1 - Salud.diasReloj)) { registro = reg }
             ultima = Date()
             if registro.nacimiento == nil, let n = salud.nacimiento { registro.nacimiento = n }
             await calcular()

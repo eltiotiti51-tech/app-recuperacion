@@ -117,6 +117,6 @@ extension Ficha {
     }
 
     static func todas(_ e: EdadCorporal?, maximo: Double) -> [Ficha] {
-        [recuperacion, sueno, deuda, signos, esfuerzo, zonas(maximo), estres, alcohol, edad, ritmo] + (e.map { x in (x.factores + (x.fuera ?? [])).map { factor($0, x) } } ?? [])
+        [recuperacion, sueno, deuda, signos, esfuerzo, zonas(maximo), estres, alcohol, edad, ritmo, cafeina, dormirTarde] + (e.map { x in (x.factores + (x.fuera ?? [])).map { factor($0, x) } } ?? [])
     }
 }

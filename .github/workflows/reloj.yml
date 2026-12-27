@@ -1,0 +1,68 @@
+name: Reloj
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['Reloj/**', '.github/workflows/reloj.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reloj
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generar el proyecto
+        run: |
+          X=$(ls -d /Applications/Xcode_26.3*.app 2>/dev/null | head -1); [ -n "$X" ] && sudo xcode-select -s "$X"
+          xcodebuild -version
+          curl -sfL -o xg.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q xg.zip -d xg
+          cd Reloj && ../xg/xcodegen/bin/xcodegen generate
+      - name: Compilar para el reloj, sin firma
+        timeout-minutes: 12
+        run: |
+          mkdir -p out; xcodebuild -version > out/tiempos.txt
+          set -o pipefail
+          xcodebuild build -project Reloj/ZenitReloj.xcodeproj -scheme ZenitReloj -configuration Release -destination 'generic/platform=watchOS' -derivedDataPath dw \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tee build.log | grep -E "error:|warning: .*(Reloj|deploy)|^\*\*" | tee -a out/tiempos.txt || { tail -60 build.log; exit 1; }
+          A=dw/Build/Products/Release-watchos/ZenitReloj.app
+          # El Series 3 necesita armv7k.
+          lipo -archs "$A/ZenitReloj" | tee -a out/tiempos.txt | grep -q armv7k
+          /usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$A/Info.plist" | tee -a out/tiempos.txt
+          ls "$A" | tee -a out/tiempos.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZenitReloj
+          path: Reloj
+          retention-days: 60
+      - name: Capturas en el simulador
+        timeout-minutes: 18
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild build -project Reloj/ZenitReloj.xcodeproj -scheme ZenitReloj -configuration Debug -destination 'generic/platform=watchOS Simulator' -derivedDataPath ds CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E "error:|^\*\*"
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; q=[x['udid'] for k in sorted(d) if 'watchOS' in k for x in d[k]]; print(q[0])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" ds/Build/Products/Debug-watchsimulator/ZenitReloj.app
+          lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          foto() { n=$1; shift; lim 15 xcrun simctl terminate "$ID" cl.casanueva.zenit.reloj || true; lim 60 xcrun simctl launch "$ID" cl.casanueva.zenit.reloj -demo "$@"; sleep 15; lim 30 xcrun simctl io "$ID" screenshot --type=png "out/$n.png" || true; }
+          foto inicio; foto inicio
+          foto medir -ver medir
+          foto midiendo -ver medir -midiendo
+          foto guardado -ver medir -guardado
+          foto anotar -ver anotar
+      - name: Dejar las capturas en la rama salida-reloj
+        if: always()
+        run: |
+          mkdir -p out; tail -60 build.log > out/final.txt || true
+          cd out && git init -q -b salida-reloj && git config user.name Claude && git config user.email noreply@anthropic.com
+          git add -A && git commit -qm "Capturas del reloj con datos inventados"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" salida-reloj

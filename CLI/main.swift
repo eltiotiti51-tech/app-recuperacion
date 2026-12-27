@@ -327,10 +327,10 @@ if args.count < 2 || args[1] == "pruebas" {
     ver("hora de respirar elegida", cu(Plan.crear(res, encendidos: ["respirar"], despertar: 8 * 60 + 30, vence: nil, ahora: ahora), "respirar-1") == "20261225 08:30")
     let tarde = Cal.inicio(hoyDemo) + 20 * 3600
     var rh = r
-    rh.habitos[hoyDemo] = Habitos(alcohol: false, salida: false, cafeina: 1, pantalla: 0, creatina: true)
+    rh.habitos[hoyDemo] = Habitos(alcohol: false, cafeina: 1, pantalla: 0, creatina: true)
     ver("diario solo si falta", cu(Plan.crear(res, rh, encendidos: todos, vence: nil, ahora: tarde), "diario-0") == "20261224 21:30")
     rh.apagados = [.suplementos]
-    ver("al apagar un hábito el diario queda completo", rh.completo(hoyDemo) && rh.anotados(hoyDemo) == 5 && cu(Plan.crear(res, rh, encendidos: todos, vence: nil, ahora: tarde), "diario-0") == "no"
+    ver("al apagar un hábito el diario queda completo", rh.completo(hoyDemo) && rh.anotados(hoyDemo) == 4 && cu(Plan.crear(res, rh, encendidos: todos, vence: nil, ahora: tarde), "diario-0") == "no"
         && !Diario.impacto(res, rh).listos.contains { $0.nombre == "Suplementos" } && !Diario.impacto(res, rh).faltan.contains { $0.nombre == "Suplementos" })
     rh.recordatorios = ["creatina": 20 * 60 + 30, "cafeina": 21 * 60, "suplementos": 21 * 60]
     func pedir() -> [Plan.Item] { Plan.crear(res, rh, encendidos: [], vence: nil, ahora: tarde) }
@@ -358,7 +358,41 @@ if args.count < 2 || args[1] == "pruebas" {
         tr.grupos.map { "\($0.nombre): \($0.noches) noches, \($0.diferencia.map { F.signo($0) } ?? "-") pts, \($0.pulso.map { F.signo($0) } ?? "-") lpm, \($0.hrv.map { F.signo($0) } ?? "-") ms" }.joined(separator: "; "))
     ver("los tragos no cambian la recuperación", Motor(datos: d, registro: rt, sesiones: s, ahora: ahora).calcular().hoy?.recuperacion == res.hoy?.recuperacion)
     let conTragos = String(decoding: try JSONEncoder().encode(EnvioDomo(res, rt, hoy: hoyDemo)), as: UTF8.self)
-    ver("los tragos no van a Domo", !conTragos.contains("tragos"))
+    ver("los tragos no van a Domo", !conTragos.contains("tragos") && !conTragos.contains("ultimaTaza") && !conTragos.contains("reloj") && !conTragos.contains("\"salida\"]"))
+    // Lo que se anota en el reloj llega por Salud.
+    var rw = Registro()
+    let ay = Cal.sumar(hoyDemo, -1), m0 = Cal.inicio(ay)
+    let trg = [Muestra(t: m0 + 22 * 3600, v: 2), Muestra(t: m0 + 25.5 * 3600, v: 1)], caf = [Muestra(t: m0 + 9 * 3600, v: 214), Muestra(t: m0 + 15.5 * 3600, v: 107)]
+    rw.habitos[ay] = Habitos(creatina: true)
+    let cambio = rw.sumarReloj(tragos: trg, cafeina: caf, desde: ay), otra = rw.sumarReloj(tragos: trg, cafeina: caf, desde: ay)
+    let hw = rw.habitos[ay]!
+    ver("lo del reloj se suma una sola vez", cambio && !otra && hw.tragos == 3 && hw.alcohol == true && hw.cafeina == 3 && hw.ultimaTaza == 930 && hw.creatina == true && rw.habitos.count == 1, "\(hw)")
+    rw.habitos[ay]!.anotar(tragos: 5)
+    rw.sumarReloj(tragos: trg + [Muestra(t: m0 + 26 * 3600, v: 1)], cafeina: caf, desde: ay)
+    ver("lo corregido a mano se respeta", rw.habitos[ay]!.tragos == 6)
+    rw.sumarReloj(tragos: [], cafeina: [], desde: ay)
+    ver("sin permiso no se borra nada", rw.habitos[ay]!.tragos == 6 && rw.habitos[ay]!.cafeina == 3)
+    rw.sumarReloj(tragos: trg, cafeina: [caf[0]], desde: ay)
+    ver("borrar en el reloj resta", rw.habitos[ay]!.tragos == 5 && rw.habitos[ay]!.cafeina == 2 && rw.habitos[ay]!.ultimaTaza == 540)
+    // Salida ya no se anota, pero los diarios y ajustes antiguos se siguen leyendo.
+    let viejo = try JSONDecoder().decode([Habito].self, from: Data(#"["salida","creatina"]"#.utf8))
+    var rv = r; rv.apagados = viejo
+    ver("salida ya no se sigue", viejo.count == 2 && !r.seguidos.contains(.salida) && rv.seguidos == [.alcohol, .cafeina, .pantalla, .suplementos] && Plan.ids.contains("habito-salida-0"))
+    let nombres = (im.listos + []).map(\.nombre)
+    ver("dormir tarde sale solo", nombres.contains(Diario.dormirTarde) && nombres.contains(Diario.cafeCerca) && !nombres.contains("Salida de noche"), nombres.joined(separator: ", "))
+    if let hx = res.hoy, let nx = hx.noche {
+        var ri = rt
+        func cafe(_ n: Int?, _ antes: Double?) -> String {
+            ri.habitos[ay] = Habitos(cafeina: n, ultimaTaza: antes.map { Int((nx.a - m0) / 60 - $0 * 60) }); ri.habitos[ay]!.anotar(tragos: 6)
+            return Diario.influencias(res, ri, hx).first { $0.tipo == .cafeina }?.texto ?? ""
+        }
+        ver("café según la hora", cafe(3, 15).contains("no debería") && cafe(3, 10).contains("no debería") && cafe(5, 10).contains("todavía puede") && cafe(1, 5).contains("no coinciden") && cafe(3, 5).contains("profundo") && cafe(2, nil).contains("Pon la hora") && cafe(0, nil).contains("no tomaste") && cafe(nil, nil).contains("Anótala"), cafe(3, 15))
+        let inf = Diario.influencias(res, ri, hx)
+        ver("qué pudo influir", inf.map(\.tipo) == [.alcohol, .dormir, .cafeina] && inf[0].valor == "6 tragos" && inf[0].texto.contains("puntos más abajo") && !inf[1].texto.contains("faltan"), inf.map { "\($0.nombre) \($0.valor): \($0.texto) \($0.noches)" }.joined(separator: " | "))
+    }
+    var dm = d; dm.medidas = (0..<20).map { Muestra(t: Cal.inicio(Cal.sumar(hoyDemo, -$0)) + 9.5 * 3600, v: 58 + Double($0 % 3)) }; dm.ordenar()
+    let rm = Motor(datos: dm, registro: r, sesiones: s, ahora: ahora).calcular()
+    ver("la medición del reloj solo informa", rm.hoy?.medida?.valor == 58 && rm.hoy?.medida?.rango != nil && rm.hoy?.recuperacion == res.hoy?.recuperacion)
     var rd = r
     rd.habitos[hoyDemo] = Habitos(alcohol: false, cafeina: 1, pantalla: 20, creatina: true)
     rd.apagados = [.suplementos]

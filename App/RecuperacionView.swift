@@ -37,12 +37,13 @@ struct RecuperacionView: View {
             } else {
                 Vacio(icono: "heart", t: "Hoy no hay recuperación", d: "Hace falta dormir con el reloj puesto o hacer Respirar 1 minuto al despertar.", c: .rec)
             }
-            HStack(spacing: 0) { Titulo("Qué la explica"); Spacer(); Info(.recuperacion, dia: d).padding(.top, 12) }.frame(height: 48)
+            HStack(spacing: 0) { Titulo("Qué la explica"); Spacer(); Info(.recuperacion, dia: d, influencias: Diario.influencias(r, e.registro, d)).padding(.top, 12) }.frame(height: 48)
             VStack(spacing: 0) {
                 fila(Textos.hrv(d), d.hrv, "ms", 0, .rec, d.horaHRV.map { "Medida al despertar, \(F.hora($0))." } ?? Textos.respiro(d) ?? "", r) { $0.hrvMatinal == d.hrvMatinal && ($0.hrvMatinal || $0.hrvNoche == true) ? $0.hrv?.valor : nil }
                 fila(d.pulsoFaltan == nil ? "Pulso en reposo, pesa \(d.hrvMatinal ? 25 : 30)\u{00A0}%" : "Pulso en reposo, todavía no cuenta", d.reposo, "lpm", 0, .rec, "", r) { ($0.noche == nil) == (d.noche == nil) ? $0.reposo?.valor : nil }
                 sueno(d, r)
-                if d.respiracion != nil { fila("Respiración, solo informativa", d.respiracion, "por min", 1, .ten, "", r, ultima: true) { $0.respiracion?.valor } }
+                if d.respiracion != nil { fila("Respiración, solo informativa", d.respiracion, "por min", 1, .ten, "", r, ultima: d.medida == nil) { $0.respiracion?.valor } }
+                if d.medida != nil { fila("Medición de 2 minutos, solo informativa", d.medida, "lpm", 0, .rec, d.horaMedida.map { "Con tu reloj, a las \(F.hora($0))." } ?? "", r, ultima: true) { $0.medida?.valor } }
             }
             .lista()
             Text("La HRV se calcula latido a latido (RMSSD), por eso puede no coincidir con el número de Salud, que usa otra fórmula (SDNN).").nota().padding(.horizontal, 4)
@@ -92,7 +93,7 @@ struct RecuperacionView: View {
                 }
             }
             .padding(.vertical, 14)
-            if d.respiracion != nil { Raya() }
+            if d.respiracion != nil || d.medida != nil { Raya() }
         }
     }
 }

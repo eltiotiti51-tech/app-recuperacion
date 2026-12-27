@@ -46,8 +46,8 @@ struct DiarioView: View {
     @ViewBuilder private func fila(_ x: Habito, ultima: Bool) -> some View {
         switch x {
         case .alcohol: tragos(ultima)
-        case .salida: siNo(x, \.salida, ultima)
-        case .cafeina: cuenta(x, \.cafeina, 1, ultima)
+        case .salida: EmptyView()
+        case .cafeina: cafe(ultima)
         case .pantalla: cuenta(x, \.pantalla, 15, ultima)
         case .creatina: siNo(x, \.creatina, ultima)
         case .suplementos: siNo(x, \.suplementos, ultima)
@@ -111,6 +111,45 @@ struct DiarioView: View {
         }
     }
 
+    private func cafe(_ ultima: Bool) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                etiqueta(.cafeina)
+                HStack(spacing: 0) {
+                    Button { ponerTazas((h.cafeina ?? 0) - 1) } label: { Image(systemName: "minus").frame(width: 40, height: 44) }.accessibilityLabel("Menos tazas")
+                    Text(h.cafeina.map(String.init) ?? "Falta").font(.callout.weight(.semibold)).frame(minWidth: 42).monospacedDigit()
+                    Button { ponerTazas((h.cafeina ?? 0) + 1) } label: { Image(systemName: "plus").frame(width: 40, height: 44) }.accessibilityLabel("Más tazas")
+                }
+                .foregroundColor(.primary).padding(2).background(Color.pista, in: Capsule())
+            }
+            .padding(.vertical, 12)
+            if (h.cafeina ?? 0) > 0 {
+                HStack {
+                    Text("Hora de la última taza").font(.callout)
+                    Spacer()
+                    if let m = h.ultimaTaza {
+                        DatePicker("Hora de la última taza", selection: Binding(get: { Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(m % 1440) * 60) }, set: {
+                            let c = Calendar.current.dateComponents([.hour, .minute], from: $0), n = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+                            // Antes de las 05:00 es la madrugada siguiente.
+                            poner(\.ultimaTaza, n < 300 ? n + 1440 : n)
+                        }), displayedComponents: .hourAndMinute).labelsHidden()
+                    } else {
+                        Button("Poner hora") { poner(\.ultimaTaza, 10 * 60) }.font(.callout.weight(.semibold)).foregroundColor(.coach).frame(minHeight: 34)
+                    }
+                }
+                .padding(.leading, 44).padding(.bottom, 12)
+            }
+            if !ultima { Raya() }
+        }
+    }
+
+    private func ponerTazas(_ n: Int) {
+        var x = h
+        x.cafeina = max(0, n)
+        if n <= 0 { x.ultimaTaza = nil }
+        guardar(x)
+    }
+
     private func tragos(_ ultima: Bool) -> some View {
         // Los días marcados solo con sí conservan su respuesta, sin cantidad.
         let v = h.tragos ?? (h.alcohol == false ? 0 : nil)
@@ -143,15 +182,9 @@ struct DiarioView: View {
                 Vacio(icono: "chart.bar.xaxis", t: "Todavía faltan días", d: "Anota tu diario y duerme con el reloj. Con \(Diario.minimo) días con el hábito y \(Diario.minimo) sin él, verás cuánto cambia tu recuperación.", c: .rec)
             } else {
                 Text("Cuánto cambia tu recuperación al día siguiente, últimos 90 días.").font(.callout).padding(.horizontal, 4)
-                VStack(spacing: 0) {
-                    let tope = max(8, x.listos.map { abs($0.diferencia) }.max() ?? 8)
-                    ForEach(x.listos) { i in
-                        Balanza(n: i.nombre, d: "\(i.con) días" + (i.claro ? "" : ", sin efecto claro"), v: F.signo(i.diferencia), u: "pts", f: i.diferencia / tope,
-                                c: !i.claro ? .sub : i.diferencia > 0 ? .rec : .mal, ultima: i.id == x.listos.last?.id)
-                    }
-                }
-                .lista()
-                Text("Muestra una relación, no una causa. Una salida suele juntar alcohol, menos sueño y más pantalla.").nota().padding(.horizontal, 4)
+                balanzas("Lo que anotas", x.listos.filter { !$0.solo }, x.listos)
+                balanzas("Lo que Zenit ve solo", x.listos.filter(\.solo), x.listos)
+                Text("Muestra una relación, no una causa. Una noche con alcohol suele juntar también menos horas de sueño y acostarse tarde.").nota().padding(.horizontal, 4)
             }
             if let t = Diario.tragos(r, e.registro) { SegunTragos(t: t) }
             if !x.faltan.isEmpty {
@@ -161,6 +194,20 @@ struct DiarioView: View {
                 }
                 .lista()
             }
+        }
+    }
+
+    @ViewBuilder private func balanzas(_ t: String, _ q: [Impacto], _ todas: [Impacto]) -> some View {
+        if !q.isEmpty {
+            Titulo(t)
+            VStack(spacing: 0) {
+                let tope = max(8, todas.map { abs($0.diferencia) }.max() ?? 8)
+                ForEach(q) { i in
+                    Balanza(n: i.nombre, d: "\(i.con) días" + (i.claro ? "" : ", sin efecto claro"), v: F.signo(i.diferencia), u: "pts", f: i.diferencia / tope,
+                            c: !i.claro ? .sub : i.diferencia > 0 ? .rec : .mal, ultima: i.id == q.last?.id)
+                }
+            }
+            .lista()
         }
     }
 

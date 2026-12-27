@@ -33,9 +33,14 @@ struct Datos {
     var entrenos: [Entreno] = []
     /// Sesiones de Respirar o Reflexionar.
     var atencion: [Tramo] = []
+    /// Pulso en reposo de 2 minutos, medido con el botón de la app del reloj.
+    var medidas: [Muestra] = []
+    /// Tragos y cafeína anotados en Salud, por ejemplo desde el reloj.
+    var tragos: [Muestra] = []
+    var cafeina: [Muestra] = []
 
     mutating func ordenar() {
-        for k in [\Datos.pulso, \.reposo, \.respiracion, \.vo2, \.masaMagra, \.peso] { self[keyPath: k].sort { $0.t < $1.t } }
+        for k in [\Datos.pulso, \.reposo, \.respiracion, \.vo2, \.masaMagra, \.peso, \.medidas] { self[keyPath: k].sort { $0.t < $1.t } }
         for k in [\Datos.pasos, \.energia, \.sueno, \.atencion] { self[keyPath: k].sort { $0.a < $1.a } }
         hrv.sort { $0.t < $1.t }
         entrenos.sort { $0.a < $1.a }
@@ -52,6 +57,9 @@ struct Habitos: Codable, Equatable {
     var suplementos: Bool?
     /// Cuántos tragos. Los días antiguos solo tienen sí o no.
     var tragos: Int?
+    /// Hora de la última taza, en minutos desde la medianoche de ese día.
+    var ultimaTaza: Int?
+    var reloj: DelReloj?
 
     /// `alcohol` queda siempre de acuerdo con los tragos.
     mutating func anotar(tragos n: Int) {
@@ -82,6 +90,8 @@ struct Habitos: Codable, Equatable {
 
 enum Habito: String, Codable, CaseIterable, Identifiable {
     case alcohol, salida, cafeina, pantalla, creatina, suplementos
+    /// `salida` ya no se anota: la hora de dormir sale del reloj. Se conserva para leer diarios antiguos.
+    static let allCases: [Habito] = [.alcohol, .cafeina, .pantalla, .creatina, .suplementos]
     var id: String { rawValue }
     var nombre: String {
         switch self {
@@ -107,7 +117,7 @@ enum Habito: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .alcohol: return ("¿Tomaste alcohol hoy?", "Anota cuántos tragos en tu diario.")
         case .salida: return ("¿Saliste anoche?", "Anótalo en el Diario, en el día de ayer.")
-        case .cafeina: return ("¿Cuántas tazas llevas hoy?", "Anota tu cafeína en el diario.")
+        case .cafeina: return ("¿Cuántas tazas llevas hoy?", "Anótalas en tu diario, con la hora de la última.")
         case .pantalla: return ("¿Usaste el celular en la cama anoche?", "Anota los minutos en el Diario, en el día de ayer.")
         case .creatina: return ("Te falta la creatina", "Tómala y márcala en tu diario.")
         case .suplementos: return ("Te faltan los suplementos", "Tómalos y márcalos en tu diario.")
@@ -256,6 +266,9 @@ struct ResumenDia: Codable, Identifiable {
     var mananas: Int?
     var reposo: Metrica?
     var respiracion: Metrica?
+    /// Medición de 2 minutos del reloj, solo informativa.
+    var medida: Metrica?
+    var horaMedida: Double?
     var recuperacion: Double?
     var calibrando = true
     var diasBase = 0

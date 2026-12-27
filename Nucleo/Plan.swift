@@ -5,7 +5,7 @@ enum Plan {
     struct Item: Equatable { var id: String; var t: Double; var titulo: String; var texto: String }
 
     private static let dias = 5
-    static let ids = (0...dias).flatMap { k in ["respirar", "cargar", "dormir", "diario"].map { "\($0)-\(k)" } + Habito.allCases.map { "habito-\($0.rawValue)-\(k)" } } + ["renovar-1", "renovar-2"]
+    static let ids = (0...dias).flatMap { k in ["respirar", "cargar", "dormir", "diario"].map { "\($0)-\(k)" } + (Habito.allCases + [.salida]).map { "habito-\($0.rawValue)-\(k)" } } + ["renovar-1", "renovar-2"]
 
     /// `despertar`: minutos desde la medianoche elegidos por la persona; nil usa la costumbre.
     static func crear(_ r: Resultado?, _ reg: Registro = Registro(), encendidos: Set<String>, despertar: Int? = nil, vence: Double?, ahora: Double) -> [Item] {

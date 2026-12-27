@@ -236,6 +236,16 @@ struct Motor {
         let nocheReposo = Dictionary(uniqueKeysWithValues: serieNoche.map { ($0.d, $0.v) })
         let respDia = Dictionary(uniqueKeysWithValues: serieResp.map { ($0.d, $0.v) })
 
+        // La primera medición de la mañana con el botón del reloj, entre las 05:00 y las 14:00.
+        var serieMedida: [(d: Dia, v: Double)] = [], horaMedida: [Dia: Double] = [:]
+        for m in datos.medidas {
+            let d = Cal.dia(m.t), h = (m.t - Cal.inicio(d)) / 3600
+            guard horaMedida[d] == nil, h >= 5, h < 14 else { continue }
+            horaMedida[d] = m.t
+            serieMedida.append((d, m.v))
+        }
+        let medidaDia = Dictionary(uniqueKeysWithValues: serieMedida.map { ($0.d, $0.v) })
+
         // 3. Puntajes, en orden: cada día usa los anteriores
         for (i, d) in lista.enumerated() {
             var r = dias[d]!
@@ -340,6 +350,7 @@ struct Motor {
             let hayCuerpo = !partes.isEmpty
             if let n = r.noche { partes.append(("Sueño", resto, (n.puntaje - 75) / 16)) }
             if let v = respDia[d] { r.respiracion = metrica(v, base(serieResp, antesDe: d, piso: 0.4)) }
+            if let v = medidaDia[d] { (r.medida, r.horaMedida) = (metrica(v, base(serieMedida, antesDe: d, piso: 2)), horaMedida[d]) }
             r.diasBase = min(Motor.diasCalibrar, dias0 + (r.hrvMatinal || buenaNoche ? 1 : 0))
             r.calibrando = dias0 < Motor.diasCalibrar
 
