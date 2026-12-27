@@ -15,6 +15,30 @@ struct Pendiente: Identifiable {
     var sin: Int
 }
 
+struct GrupoTragos: Identifiable {
+    var id: String { nombre }
+    var nombre: String
+    var noches: Int
+    /// Cambio contra las noches sin alcohol. Nulo si faltan noches.
+    var diferencia: Double?
+    var pulso: Double?
+    var hrv: Double?
+    var sueno: Double?
+}
+
+struct ImpactoTragos {
+    var sin: Int
+    var grupos: [GrupoTragos]
+    var listos: [GrupoTragos] { grupos.filter { $0.diferencia != nil } }
+    /// Solo lo afirma si cada grupo amanece peor que el anterior.
+    var titular: String {
+        let d = listos.compactMap(\.diferencia)
+        if d.isEmpty { return "Todavía faltan noches para comparar." }
+        if d.count > 1, d[0] < 0, zip(d, d.dropFirst()).allSatisfy({ $1 <= $0 - 2 }) { return "Mientras más tragos, peor amaneces." }
+        return "Así amaneces después de tomar."
+    }
+}
+
 struct Avance: Identifiable {
     var id: String
     var nombre: String
@@ -60,6 +84,39 @@ enum Diario {
             })
         }
         return (listos.sorted { $0.diferencia > $1.diferencia }, faltan)
+    }
+
+    static let gruposTragos: [(nombre: String, rango: ClosedRange<Int>)] = [("1 o 2 tragos", 1...2), ("3 o 4 tragos", 3...4), ("5 o más", 5...99)]
+
+    /// Cómo amanece después de tomar poco o mucho, contra sus noches sin alcohol, en 90 días.
+    static func tragos(_ r: Resultado, _ reg: Registro) -> ImpactoTragos? {
+        guard reg.seguidos.contains(.alcohol), reg.habitos.values.contains(where: { ($0.tragos ?? 0) > 0 }) else { return nil }
+        let dias = Dictionary(r.dias.suffix(90).map { ($0.dia, $0) }, uniquingKeysWith: { a, _ in a })
+        // La HRV de Respirar y la de la noche no se mezclan: se usa la que más se repite.
+        let matinal = dias.values.filter { $0.hrvMatinal }.count * 2 >= dias.values.filter { $0.hrv != nil }.count
+        func siguientes(_ f: (Habitos) -> Bool) -> [ResumenDia] {
+            reg.habitos.compactMap { d, h in f(h) ? dias[Cal.sumar(d, 1)] : nil }.filter { $0.recuperacion != nil }
+        }
+        func media(_ q: [ResumenDia], _ f: (ResumenDia) -> Double?) -> Double? {
+            let v = q.compactMap(f)
+            return v.count >= 3 ? Est.media(v) : nil
+        }
+        func resta(_ q: [ResumenDia], _ s: [ResumenDia], _ f: (ResumenDia) -> Double?) -> Double? {
+            guard let a = media(q, f), let b = media(s, f) else { return nil }
+            return a - b
+        }
+        let sin = siguientes { $0.alcohol == false }
+        let grupos = gruposTragos.map { g -> GrupoTragos in
+            let q = siguientes { $0.tragos.map { g.rango.contains($0) } ?? false }
+            var x = GrupoTragos(nombre: g.nombre, noches: q.count)
+            guard q.count >= minimo, sin.count >= minimo else { return x }
+            x.diferencia = resta(q, sin) { $0.recuperacion }
+            x.pulso = resta(q, sin) { $0.noche == nil ? nil : $0.reposo?.valor }
+            x.hrv = resta(q, sin) { $0.hrvMatinal == matinal && (matinal || $0.hrvNoche == true) ? $0.hrv?.valor : nil }
+            x.sueno = resta(q, sin) { $0.noche?.minutos }
+            return x
+        }
+        return ImpactoTragos(sin: sin.count, grupos: grupos)
     }
 
     static func semana(_ r: Resultado, _ reg: Registro, _ hoy: Dia) -> [Avance] {

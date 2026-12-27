@@ -344,6 +344,21 @@ if args.count < 2 || args[1] == "pruebas" {
     let im = Diario.impacto(res, r)
     for i in im.listos { print("    impacto", i.nombre, F.signo(i.diferencia, 1), i.con, i.claro ? "claro" : "") }
     ver("el alcohol baja la recuperación", (im.listos.first { $0.nombre == "Alcohol" }?.diferencia ?? 0) < -5)
+    // Tragos.
+    var hv = try JSONDecoder().decode(Habitos.self, from: Data(#"{"alcohol":true,"cafeina":1}"#.utf8))
+    ver("el diario antiguo se conserva", hv.alcohol == true && hv.tragos == nil && hv.anotado(.alcohol))
+    hv.anotar(tragos: 3); let tres = hv; hv.anotar(tragos: 0)
+    ver("los tragos y el sí o no van juntos", tres.alcohol == true && tres.tragos == 3 && hv.alcohol == false && hv.tragos == 0 && hv.cafeina == 1)
+    ver("sin tragos anotados no aparece", Diario.tragos(res, r) == nil)
+    var rt = r
+    let peores = res.dias.suffix(88).filter { $0.recuperacion != nil }.sorted { $0.recuperacion! < $1.recuperacion! }
+    for (i, x) in peores.enumerated() { rt.habitos[Cal.sumar(x.dia, -1), default: Habitos()].anotar(tragos: i < 6 ? 6 : i < 13 ? 3 : i < 16 ? 1 : 0) }
+    let tr = Diario.tragos(res, rt)!
+    ver("impacto por tragos", tr.grupos.map(\.noches) == [3, 7, 6] && tr.grupos[0].diferencia == nil && tr.listos.count == 2 && tr.grupos[2].diferencia! < tr.grupos[1].diferencia! && tr.titular == "Mientras más tragos, peor amaneces.",
+        tr.grupos.map { "\($0.nombre): \($0.noches) noches, \($0.diferencia.map { F.signo($0) } ?? "-") pts, \($0.pulso.map { F.signo($0) } ?? "-") lpm, \($0.hrv.map { F.signo($0) } ?? "-") ms" }.joined(separator: "; "))
+    ver("los tragos no cambian la recuperación", Motor(datos: d, registro: rt, sesiones: s, ahora: ahora).calcular().hoy?.recuperacion == res.hoy?.recuperacion)
+    let conTragos = String(decoding: try JSONEncoder().encode(EnvioDomo(res, rt, hoy: hoyDemo)), as: UTF8.self)
+    ver("los tragos no van a Domo", !conTragos.contains("tragos"))
     var rd = r
     rd.habitos[hoyDemo] = Habitos(alcohol: false, cafeina: 1, pantalla: 20, creatina: true)
     rd.apagados = [.suplementos]

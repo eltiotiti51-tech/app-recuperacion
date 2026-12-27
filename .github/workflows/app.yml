@@ -92,16 +92,12 @@ jobs:
             echo "en blanco tras 30 s: $1$MODO" | tee -a out/errores.txt
           }
           MODO=""; xcrun simctl ui "$ID" appearance dark
-          foto circulo "-demo -ver recuperacion -ficha recuperacion"
-          foto hrv "-demo -ver recuperacion -ficha recuperacion -parte HRV"
-          foto sueno "-demo -ver recuperacion -ficha recuperacion -parte Sueño"
-          foto pasos "-demo -ver recuperacion -ficha recuperacion -vistaAportes YES"
-          foto nuevo "-demo -ver recuperacion -ficha recuperacion -nuevo"
-          foto nuevo-pulso "-demo -ver recuperacion -ficha recuperacion -nuevo -parte Pulso"
-          foto nuevo-pasos "-demo -ver recuperacion -ficha recuperacion -nuevo -vistaAportes YES"
-          foto malo "-demo -ver recuperacion -ficha recuperacion -signos"
+          foto diario "-demo -ver diario"
+          foto impacto "-demo -ver diario-impacto -tragos"
+          foto impacto-abajo "-demo -ver diario-impacto -tragos -corrido 420"
           foto malo-pasos "-demo -ver recuperacion -ficha recuperacion -signos -vistaAportes YES"
           xcrun simctl ui "$ID" appearance light; MODO="-claro"
+          foto diario "-demo -ver diario"
           foto circulo "-demo -ver recuperacion -ficha recuperacion"
           foto pasos "-demo -ver recuperacion -ficha recuperacion -vistaAportes YES"
           ls -la out

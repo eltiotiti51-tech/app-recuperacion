@@ -63,6 +63,11 @@ final class Estado: ObservableObject {
                 x.ordenar()
                 datos = x
             }
+            // Suficientes noches anotadas para ver el impacto por tragos.
+            if ProcessInfo.processInfo.arguments.contains("-tragos") {
+                let q = Motor(datos: datos ?? d, registro: registro, sesiones: sesiones, ahora: ahora).calcular().dias.suffix(88).filter { $0.recuperacion != nil }.sorted { $0.recuperacion! < $1.recuperacion! }
+                for (i, x) in q.enumerated() { registro.habitos[Cal.sumar(x.dia, -1), default: Habitos()].anotar(tragos: i < 6 ? 6 : i < 13 ? 3 : (20..<28).contains(i) ? 1 : 0) }
+            }
             // Reloj recién puesto: pocas noches con qué comparar.
             if ProcessInfo.processInfo.arguments.contains("-nuevo") {
                 var x = datos ?? d

@@ -50,6 +50,14 @@ struct Habitos: Codable, Equatable {
     var pantalla: Int?
     var creatina: Bool?
     var suplementos: Bool?
+    /// Cuántos tragos. Los días antiguos solo tienen sí o no.
+    var tragos: Int?
+
+    /// `alcohol` queda siempre de acuerdo con los tragos.
+    mutating func anotar(tragos n: Int) {
+        tragos = max(0, n)
+        alcohol = n > 0
+    }
 
     func anotado(_ h: Habito) -> Bool {
         switch h {
@@ -87,7 +95,7 @@ enum Habito: String, Codable, CaseIterable, Identifiable {
     }
     var detalle: String {
         switch self {
-        case .alcohol: return "Cualquier cantidad"
+        case .alcohol: return "Tragos"
         case .salida: return "Después de las 02:00"
         case .cafeina: return "Tazas"
         case .pantalla: return "Minutos antes de dormir"
@@ -97,7 +105,7 @@ enum Habito: String, Codable, CaseIterable, Identifiable {
     }
     var recordatorio: (titulo: String, texto: String) {
         switch self {
-        case .alcohol: return ("¿Tomaste alcohol hoy?", "Anótalo en tu diario.")
+        case .alcohol: return ("¿Tomaste alcohol hoy?", "Anota cuántos tragos en tu diario.")
         case .salida: return ("¿Saliste anoche?", "Anótalo en el Diario, en el día de ayer.")
         case .cafeina: return ("¿Cuántas tazas llevas hoy?", "Anota tu cafeína en el diario.")
         case .pantalla: return ("¿Usaste el celular en la cama anoche?", "Anota los minutos en el Diario, en el día de ayer.")

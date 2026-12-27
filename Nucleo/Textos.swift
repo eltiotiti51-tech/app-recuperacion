@@ -214,7 +214,7 @@ enum Textos {
             if !e.isEmpty { x.append("estrés medio \(F.n(Est.media(e), 1)) de 3") }
             if d.pasos > 0 { x.append("\(F.miles(d.pasos)) pasos") }
             if let h = reg.habitos[d.dia] {
-                if let v = h.alcohol { x.append(v ? "alcohol" : "sin alcohol") }
+                if let v = h.alcohol { x.append(!v ? "sin alcohol" : h.tragos.map { "\($0) \($0 == 1 ? "trago" : "tragos") de alcohol" } ?? "alcohol, sin cantidad") }
                 if h.salida == true { x.append("salida de noche") }
                 if let v = h.cafeina { x.append("\(v) cafés") }
                 if let v = h.pantalla { x.append("\(v) min de celular en la cama") }

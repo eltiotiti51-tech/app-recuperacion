@@ -25,6 +25,10 @@ struct Estudio: Hashable {
     static let ais = Estudio(autores: "Instituto Australiano del Deporte", que: "Guía para medir la HRV y compararla con uno mismo.", url: "https://www.ais.gov.au/__data/assets/pdf_file/0013/1130260/HRV-BPG_FINAL.pdf")
     static let edwards = Estudio(autores: "Método de Edwards", que: "Minutos en cada zona por 1, 2, 3, 4 o 5, sumados.", url: "https://www.thieme-connect.de/products/ejournals/pdf/10.1055/s-0043-118650.pdf")
     static let tanaka = Estudio(autores: "Tanaka y otros, 2001", que: "Pulso máximo según la edad: 208 − 0,7 × edad.", url: "https://pubmed.ncbi.nlm.nih.gov/11153730/")
+    static let pietila = Estudio(autores: "Pietilä y otros, 2018", que: "4.098 personas: a más alcohol, más pulso y menos HRV al dormir.", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5878366/")
+    static let grosicki = Estudio(autores: "Grosicki y otros, 2026", que: "5 millones de días con pulsera. Lo financió WHOOP.", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12970902/")
+    static let vino = Estudio(autores: "Vino tinto y alcohol puro, 2010", que: "Dos tragos subieron el pulso casi igual con los dos.", url: "https://pubmed.ncbi.nlm.nih.gov/20418480/")
+    static let gardiner = Estudio(autores: "Gardiner y otros, 2025", que: "El sueño REM empeora desde unos dos tragos.", url: "https://research.monash.edu/en/publications/the-effect-of-alcohol-on-subsequent-sleep-in-healthy-adults-a-sys/")
     static let kim = Estudio(autores: "Kim y otros, 2018", que: "La HRV cambia con el estrés, en 37 publicaciones.", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5900369/")
 }
 
@@ -66,6 +70,9 @@ extension Ficha {
     static let estres = Ficha(id: "estres", titulo: "Estrés", resumen: "Qué tan alto está tu pulso estando quieto, contra lo tuyo, de 0 a 3.",
         pasos: [Paso("Cada 15 minutos", "Toma tu pulso solo si estás despierto y quieto. Caminar o entrenar no cuenta."), Paso("Contra lo tuyo", "Lo compara con tus ratos quietos de los 14 días anteriores."), Paso("HRV", "Si hay lecturas cerca, una HRV alta lo baja y una baja lo sube.")],
         estudios: [.kim], propio: "La escala de 0 a 3 y los cortes de bajo, medio y alto.", limites: "El café, el calor, la fiebre o una comida grande también lo suben. No mide emociones ni diagnostica.")
+    static let alcohol = Ficha(id: "alcohol", titulo: "Alcohol", resumen: "Importa cuánto alcohol tomas, no si viene de una cerveza o de un destilado.",
+        pasos: [Paso("Un trago", "Cerca de 13 g de alcohol: lo que tiene una cerveza de 330 ml."), Paso("Contra tus noches sin alcohol", "Compara cómo amaneces después de 1 o 2, 3 o 4, y 5 o más tragos, en 90 días."), Paso("No resta puntos", "Tu HRV, tu pulso y tu sueño ya muestran el efecto. Restar otra vez sería contarlo doble.")],
+        estudios: [.pietila, .grosicki, .vino, .gardiner], propio: "Los tres grupos y pedir 5 noches en cada uno.", limites: "Muestra una relación, no una causa: esas noches también sueles dormir menos.")
     static let edad = Ficha(id: "edad", titulo: "Edad corporal", resumen: "A qué edad equivalen tus hábitos y tu estado físico, según estudios de riesgo.",
         pasos: [Paso("años = 10 × ln(riesgo)", "Un riesgo 10 % mayor equivale a cerca de 1 año más."), Paso("Cada factor", "Se compara con el promedio de tu edad o del estudio, y se suman los años."), Paso("El rango", "Junta la incertidumbre de cada dato. Dos de cada tres veces lo real cae adentro."), Paso("Lo que falta", "No suma ni resta, pero ensancha el rango.")],
         estudios: [.spiegelhalter, .kaminsky, .kodama], propio: "Qué factores usar, un tope de 1,5 años para los hábitos y no contar los días de receso.", limites: "Los estudios siguen sobre todo a adultos mayores, y la fórmula está mejor respaldada desde los 30 años. Son asociaciones, no causas, y las tablas son de hombres. No es una medida médica.")
@@ -110,6 +117,6 @@ extension Ficha {
     }
 
     static func todas(_ e: EdadCorporal?, maximo: Double) -> [Ficha] {
-        [recuperacion, sueno, deuda, signos, esfuerzo, zonas(maximo), estres, edad, ritmo] + (e.map { x in (x.factores + (x.fuera ?? [])).map { factor($0, x) } } ?? [])
+        [recuperacion, sueno, deuda, signos, esfuerzo, zonas(maximo), estres, alcohol, edad, ritmo] + (e.map { x in (x.factores + (x.fuera ?? [])).map { factor($0, x) } } ?? [])
     }
 }

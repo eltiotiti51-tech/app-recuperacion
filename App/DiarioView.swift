@@ -44,7 +44,7 @@ struct DiarioView: View {
 
     @ViewBuilder private func fila(_ x: Habito, ultima: Bool) -> some View {
         switch x {
-        case .alcohol: siNo(x, \.alcohol, ultima)
+        case .alcohol: tragos(ultima)
         case .salida: siNo(x, \.salida, ultima)
         case .cafeina: cuenta(x, \.cafeina, 1, ultima)
         case .pantalla: cuenta(x, \.pantalla, 15, ultima)
@@ -56,6 +56,10 @@ struct DiarioView: View {
     private func poner<T>(_ k: WritableKeyPath<Habitos, T?>, _ v: T?) {
         var x = h
         x[keyPath: k] = v
+        guardar(x)
+    }
+
+    private func guardar(_ x: Habitos) {
         e.registro.habitos[dia] = x
         if !e.demo, dia == e.hoy { Task { await Avisos.programar(e.resultado, e.registro) } }
         UISelectionFeedbackGenerator().selectionChanged()
@@ -106,6 +110,31 @@ struct DiarioView: View {
         }
     }
 
+    private func tragos(_ ultima: Bool) -> some View {
+        // Los días marcados solo con sí conservan su respuesta, sin cantidad.
+        let v = h.tragos ?? (h.alcohol == false ? 0 : nil)
+        return VStack(spacing: 0) {
+            HStack {
+                etiqueta(.alcohol)
+                HStack(spacing: 0) {
+                    Button { ponerTragos((v ?? 0) - 1) } label: { Image(systemName: "minus").frame(width: 40, height: 44) }.accessibilityLabel("Menos tragos")
+                    Text(v.map(String.init) ?? (h.alcohol == true ? "Sí" : "Falta")).font(.callout.weight(.semibold)).frame(minWidth: 42).monospacedDigit()
+                    Button { ponerTragos((v ?? 0) + 1) } label: { Image(systemName: "plus").frame(width: 40, height: 44) }.accessibilityLabel("Más tragos")
+                }
+                .foregroundColor(.primary).padding(2).background(Color.pista, in: Capsule())
+            }
+            .padding(.top, 12)
+            Equivalencias().padding(.top, 10).padding(.bottom, 14)
+            if !ultima { Raya() }
+        }
+    }
+
+    private func ponerTragos(_ n: Int) {
+        var x = h
+        x.anotar(tragos: max(0, n))
+        guardar(x)
+    }
+
     @ViewBuilder private var impacto: some View {
         if let r = e.resultado {
             let x = Diario.impacto(r, e.registro)
@@ -123,6 +152,7 @@ struct DiarioView: View {
                 .lista()
                 Text("Muestra una relación, no una causa. Una salida suele juntar alcohol, menos sueño y más pantalla.").nota().padding(.horizontal, 4)
             }
+            if let t = Diario.tragos(r, e.registro) { SegunTragos(t: t) }
             if !x.faltan.isEmpty {
                 Titulo("Faltan días")
                 VStack(spacing: 0) {
@@ -176,6 +206,57 @@ struct DiarioView: View {
         case "pantalla": e.registro.metas.pantalla = n
         case "entrenar": e.registro.metas.entrenar = n
         default: e.registro.metas.creatina = n
+        }
+    }
+}
+
+/// A cuánto equivale un trago, para no tener que pensar en el tipo de alcohol.
+private struct Equivalencias: View {
+    private let q = [("Cerveza", "330 ml"), ("Vino", "1 copa"), ("Piscola", "45 ml de pisco"), ("Shot", "45 ml")]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("1 trago es una de estas:").font(.footnote.weight(.semibold))
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 6) {
+                ForEach(q, id: \.0) { x in (Text(x.0) + Text("  " + x.1).foregroundColor(.sub)).font(.footnote).lineLimit(1).minimumScaleFactor(0.8) }
+            }
+            Text("Una lata de medio litro es 1 y medio: dos latas son 3. Una piscola cargada cuenta como 2.").nota()
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.pista.opacity(0.45), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Recuperación del día siguiente según cuántos tragos.
+private struct SegunTragos: View {
+    let t: ImpactoTragos
+
+    var body: some View {
+        TituloInfo("Alcohol, según cuánto", .alcohol)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(t.titular).font(.headline).fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
+            let tope = max(10, t.listos.map { abs($0.diferencia ?? 0) }.max() ?? 10)
+            ForEach(t.grupos) { g in
+                Raya()
+                if let d = g.diferencia {
+                    Balanza(n: g.nombre, d: "\(g.noches) noches", v: F.signo(d), u: "pts", f: d / tope, c: d < 0 ? .mal : .rec, ultima: true)
+                } else {
+                    Fila(n: g.nombre, v: "\(min(g.noches, Diario.minimo)) de \(Diario.minimo)", d: "Noches anotadas", ultima: true)
+                }
+            }
+            Text("Contra \(t.sin) noches sin alcohol.").nota().padding(.bottom, 12)
+        }
+        .lista()
+        if let g = t.listos.last, g.pulso != nil || g.hrv != nil || g.sueno != nil {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("En tu cuerpo, con \(g.nombre)").font(.subheadline.weight(.semibold)).foregroundColor(.sub)
+                Rejilla {
+                    if let v = g.pulso { Dato("Pulso en reposo", F.signo(v), "lpm") }
+                    if let v = g.hrv { Dato("HRV", F.signo(v), "ms") }
+                    if let v = g.sueno { Dato("Sueño", F.signo(v), "min") }
+                }
+            }
+            .tarjeta()
         }
     }
 }
