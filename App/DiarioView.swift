@@ -38,6 +38,7 @@ struct DiarioView: View {
             }
             .lista()
             NavigationLink(value: Ruta.habitos) { Enlace(icono: "slider.horizontal.3", c: .coach, t: "Hábitos y recordatorios", d: "Elige cuáles sigues y a qué hora avisar") }.buttonStyle(.plain).lista()
+            if e.registro.seguidos.contains(.alcohol) { Text("En alcohol, 0 es que no tomaste. Si no anotas nada, queda como «Falta» y no se cuenta.").nota().padding(.horizontal, 4) }
             Text("El impacto aparece cuando hay al menos \(Diario.minimo) días con el hábito y \(Diario.minimo) sin él.").nota().padding(.horizontal, 4)
         }
     }
@@ -212,14 +213,14 @@ struct DiarioView: View {
 
 /// A cuánto equivale un trago, para no tener que pensar en el tipo de alcohol.
 private struct Equivalencias: View {
-    private let q = [("Cerveza", "330 ml"), ("Vino", "1 copa"), ("Piscola", "45 ml de pisco"), ("Shot", "45 ml")]
+    private let q = [("Cerveza", "330 ml"), ("Vino", "1 copa"), ("Shot", "45 ml"), ("Piscola", "45 ml de pisco")]
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("1 trago es una de estas:").font(.footnote.weight(.semibold))
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 6) {
                 ForEach(q, id: \.0) { x in (Text(x.0) + Text("  " + x.1).foregroundColor(.sub)).font(.footnote).lineLimit(1).minimumScaleFactor(0.8) }
             }
-            Text("Una lata de medio litro es 1 y medio: dos latas son 3. Una piscola cargada cuenta como 2.").nota()
+            Text("Lata de 500 ml o piscola cargada: 1 y medio. Si fueron dos, anota 3.").nota()
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.pista.opacity(0.45), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -235,11 +236,10 @@ private struct SegunTragos: View {
         TituloInfo("Alcohol, según cuánto", .alcohol)
         VStack(alignment: .leading, spacing: 0) {
             Text(t.titular).font(.headline).fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
-            let tope = max(10, t.listos.map { abs($0.diferencia ?? 0) }.max() ?? 10)
             ForEach(t.grupos) { g in
                 Raya()
                 if let d = g.diferencia {
-                    Balanza(n: g.nombre, d: "\(g.noches) noches", v: F.signo(d), u: "pts", f: d / tope, c: d < 0 ? .mal : .rec, ultima: true)
+                    BarraTragos(g: g, d: d, tope: t.tope)
                 } else {
                     Fila(n: g.nombre, v: "\(min(g.noches, Diario.minimo)) de \(Diario.minimo)", d: "Noches anotadas", ultima: true)
                 }
@@ -248,16 +248,40 @@ private struct SegunTragos: View {
         }
         .lista()
         if let g = t.listos.last, g.pulso != nil || g.hrv != nil || g.sueno != nil {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("En tu cuerpo, con \(g.nombre)").font(.subheadline.weight(.semibold)).foregroundColor(.sub)
-                Rejilla {
-                    if let v = g.pulso { Dato("Pulso en reposo", F.signo(v), "lpm") }
-                    if let v = g.hrv { Dato("HRV", F.signo(v), "ms") }
-                    if let v = g.sueno { Dato("Sueño", F.signo(v), "min") }
+            VStack(alignment: .leading, spacing: 0) {
+                Text("En tu cuerpo, con \(g.nombre)").font(.subheadline.weight(.semibold)).foregroundColor(.sub).padding(.top, 14)
+                if let v = g.pulso { Fila(n: "Pulso en reposo", v: F.signo(v), u: "lpm", ultima: g.hrv == nil && g.sueno == nil) }
+                if let v = g.hrv { Fila(n: "HRV", v: F.signo(v), u: "ms", ultima: g.sueno == nil) }
+                if let v = g.sueno { Fila(n: "Sueño", v: F.signo(v), u: "min", ultima: true) }
+            }
+            .lista()
+        }
+    }
+}
+
+/// Cuánto cambia la recuperación con esa cantidad. Más roja mientras más baja.
+private struct BarraTragos: View {
+    let g: GrupoTragos, d: Double, tope: Double
+    private var color: Color { d >= 0 ? .rec : d > -10 ? .orange : .mal }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(g.nombre).font(.callout.weight(.semibold))
+                Text("\(g.noches) noches").nota()
+            }
+            .frame(width: 104, alignment: .leading)
+            GeometryReader { q in
+                ZStack(alignment: .trailing) {
+                    Capsule().fill(Color.pista)
+                    Capsule().fill(color).frame(width: max(14, q.size.width * min(1, abs(d) / tope)))
                 }
             }
-            .tarjeta()
+            .frame(height: 14).accessibilityHidden(true)
+            Numero(F.signo(d), "", 20, color).frame(width: 46, alignment: .trailing)
         }
+        .padding(.vertical, 13)
+        .accessibilityElement(children: .combine)
     }
 }
 

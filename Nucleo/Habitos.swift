@@ -30,6 +30,7 @@ struct ImpactoTragos {
     var sin: Int
     var grupos: [GrupoTragos]
     var listos: [GrupoTragos] { grupos.filter { $0.diferencia != nil } }
+    var tope: Double { max(25, listos.map { abs($0.diferencia ?? 0) }.max() ?? 0) }
     /// Solo lo afirma si cada grupo amanece peor que el anterior.
     var titular: String {
         let d = listos.compactMap(\.diferencia)
