@@ -98,6 +98,7 @@ struct MedirView: View {
                 }
             }
         }
+        .padding(.horizontal, 4)
         .navigationTitle("Medir")
         .onDisappear { if m.fase == .midiendo { m.cancelar() } }
         #if DEBUG
@@ -135,6 +136,7 @@ struct Contador: View {
             }
             Button(estado.isEmpty ? "Guardar" : estado) { Task { await guardar() } }.buttonStyle(.bordered).tint(.ambar).disabled(ocupado || n == guardado)
         }
+        .padding(.horizontal, 8)
         .task {
             if ProcessInfo.processInfo.arguments.contains("-demo") { n = 3; return }
             guardado = Salud.una.cuantos(x, await Salud.una.deHoy(x))
