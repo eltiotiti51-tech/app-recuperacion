@@ -287,7 +287,7 @@ struct RespirarView: View {
             if let r = listo {
                 VStack(spacing: 8) {
                     Anillo(f: 1, c: .morado) { Cifra(v: "\(r.1)", d: "lpm") }
-                    Text(r.1 < r.0 ? "\(r.0 - r.1) menos que al partir" : "Igual que al partir").font(.system(size: z(15), weight: .medium)).foregroundColor(r.1 < r.0 ? .verde : .gris)
+                    Text(r.1 < r.0 ? "\(r.0 - r.1) menos que al partir" : "Igual que al partir").font(.system(size: z(13), weight: .medium)).lineLimit(1).minimumScaleFactor(0.7).foregroundColor(r.1 < r.0 ? .verde : .gris)
                 }
             } else if inicio != nil {
                 let dentro = paso % 2 == 0

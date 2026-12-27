@@ -66,7 +66,7 @@ enum Grupo: String, CaseIterable, Identifiable {
 
 /// Muestra todas las pantallas seguidas, en 38 mm, para revisarlas de una vez.
 private struct Pase: View {
-    private static let q: [(String, String?, Int?)] = [("inicio", nil, 7), ("inicio", nil, 14), ("inicio", nil, 19), ("inicio", nil, 22), ("Medir", nil, nil), ("Entrenar", nil, nil), ("Descanso", nil, nil), ("anotar", nil, nil),
+    private static let q: [(String, String?, Int?)] = [("grupos", nil, nil), ("respirar", "listo", nil), ("inicio", nil, 7), ("inicio", nil, 14), ("inicio", nil, 19), ("inicio", nil, 22), ("Medir", nil, nil), ("Entrenar", nil, nil), ("Descanso", nil, nil), ("anotar", nil, nil),
         ("pulso", nil, nil), ("pulso", "midiendo", nil), ("pulso", "listo", nil), ("depie", nil, nil), ("depie", "midiendo", nil), ("depie", "listo", nil), ("reflejos", nil, nil), ("reflejos", "midiendo", nil), ("reflejos", "listo", nil),
         ("bajada", nil, nil), ("bajada", "midiendo", nil), ("bajada", "listo", nil), ("siesta", nil, nil), ("siesta", "midiendo", nil), ("respirar", nil, nil), ("respirar", "midiendo", nil), ("respirar", "listo", nil)]
     @State private var i = 0
@@ -77,7 +77,9 @@ private struct Pase: View {
         Demo.hora = x.2
         return NavigationView {
             Group {
-                if let g = Grupo(rawValue: x.0) { GrupoView(x: g).enChico() } else if let f = Funcion(rawValue: x.0) { f.vista.enChico() } else if x.0 == "anotar" { AnotarView().enChico() } else { Inicio() }
+                if let g = Grupo(rawValue: x.0) { GrupoView(x: g).enChico() } else if let f = Funcion(rawValue: x.0) { f.vista.enChico() } else if x.0 == "grupos" {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) { ForEach(Grupo.allCases) { TarjetaGrupo(x: $0, alto: 69) } }.enChico()
+                } else if x.0 == "anotar" { AnotarView().enChico() } else { Inicio() }
             }
             .id(i)
             .overlay(Text("\(i)").font(.system(size: 9)).foregroundColor(.yellow), alignment: .bottomTrailing)
@@ -201,7 +203,7 @@ struct GrupoView: View {
             Icono(n: f.icono, lado: 13).foregroundColor(.black).frame(width: z(22), height: z(22)).background(x.c, in: Circle())
             Text(f.nombre).font(.system(size: z(14), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
         }
-        .padding(.horizontal, z(8)).padding(.vertical, z(6)).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, z(8)).padding(.vertical, z(5)).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.tarjeta, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 }
