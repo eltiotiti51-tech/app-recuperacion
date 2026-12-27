@@ -188,10 +188,19 @@ struct Registro: Codable {
     var recordatorios: [String: Int]?
 
     var seguidos: [Habito] { Habito.allCases.filter { !(apagados ?? []).contains($0) } }
-    func anotados(_ d: Dia) -> Int { seguidos.filter { habitos[d]?.anotado($0) ?? false }.count }
+    /// El alcohol se anota solo cuando hay: no cuenta como pendiente.
+    var porAnotar: [Habito] { seguidos.filter { $0 != .alcohol } }
+    func anotados(_ d: Dia) -> Int { porAnotar.filter { habitos[d]?.anotado($0) ?? false }.count }
+
+    /// Desde que se usa el diario, un día sin alcohol anotado es un día sin alcohol. De antes no se sabe.
+    func tomo(_ d: Dia) -> Bool? {
+        if let v = habitos[d]?.alcohol { return v }
+        guard let primero = habitos.keys.min() else { return nil }
+        return d >= primero ? false : nil
+    }
     /// Si a esta altura del día queda algo por anotar.
-    func pendiente(_ d: Dia) -> Bool { seguidos.contains { !(habitos[$0.deAnoche ? Cal.sumar(d, -1) : d]?.anotado($0) ?? false) } }
-    func completo(_ d: Dia) -> Bool { anotados(d) == seguidos.count }
+    func pendiente(_ d: Dia) -> Bool { porAnotar.contains { !(habitos[$0.deAnoche ? Cal.sumar(d, -1) : d]?.anotado($0) ?? false) } }
+    func completo(_ d: Dia) -> Bool { anotados(d) == porAnotar.count }
 
     func receso(_ d: Dia) -> Receso? { recesos?.last { $0.incluye(d) } }
 }

@@ -54,7 +54,6 @@ enum Diario {
     static let minimo = 5
 
     private static let pruebas: [(Habito, String, (Habitos) -> Bool?)] = [
-        (.alcohol, "Alcohol", { $0.alcohol }),
         (.pantalla, "Celular en la cama, más de 30 min", { h in h.pantalla.map { $0 > 30 } }),
         (.creatina, "Creatina", { $0.creatina }),
         (.suplementos, "Suplementos", { $0.suplementos })
@@ -89,6 +88,12 @@ enum Diario {
                 return (v, x)
             })
         }
+        if reg.seguidos.contains(.alcohol) {
+            evaluar("Alcohol", dias.values.compactMap { d in
+                guard let v = reg.tomo(Cal.sumar(d.dia, -1)), let x = d.recuperacion else { return nil }
+                return (v, x)
+            })
+        }
         for (h, nombre, f) in pruebas where reg.seguidos.contains(h) {
             evaluar(nombre, reg.habitos.compactMap { d, h in
                 guard let v = f(h), let x = dias[Cal.sumar(d, 1)]?.recuperacion else { return nil }
@@ -117,7 +122,7 @@ enum Diario {
             guard let a = media(q, f), let b = media(s, f) else { return nil }
             return a - b
         }
-        let sin = siguientes { $0.alcohol == false }
+        let sin = dias.values.filter { reg.tomo(Cal.sumar($0.dia, -1)) == false && $0.recuperacion != nil }
         let grupos = gruposTragos.map { g -> GrupoTragos in
             let q = siguientes { $0.tragos.map { g.rango.contains($0) } ?? false }
             var x = GrupoTragos(nombre: g.nombre, noches: q.count)

@@ -92,14 +92,9 @@ jobs:
             echo "en blanco tras 30 s: $1$MODO" | tee -a out/errores.txt
           }
           MODO=""; xcrun simctl ui "$ID" appearance dark
-          foto diario "-demo -ver diario -corrido 160"
-          foto impacto "-demo -ver diario-impacto"
-          foto malo "-demo -ver recuperacion -ficha recuperacion -signos -tragos"
-          foto influir "-demo -ver recuperacion -ficha recuperacion -signos -tragos -sinCirculo"
-          foto cafeina "-demo -ver recuperacion -ficha recuperacion -signos -tragos -influencia cafeina"
-          foto dormir "-demo -ver recuperacion -ficha recuperacion -signos -tragos -influencia dormir"
-          xcrun simctl ui "$ID" appearance light; MODO="-claro"
-          foto influir "-demo -ver recuperacion -ficha recuperacion -signos -tragos -sinCirculo"
+          foto diario "-demo -ver diario"
+          foto influir "-demo -ver recuperacion -ficha recuperacion -signos -sinCirculo"
+          foto resumen "-demo"
           ls -la out
       - name: Dejar las capturas en la rama salida-pantallas
         if: always()

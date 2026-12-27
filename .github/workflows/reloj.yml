@@ -49,16 +49,25 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build -project Reloj/ZenitReloj.xcodeproj -scheme ZenitReloj -configuration Debug -destination 'generic/platform=watchOS Simulator' -derivedDataPath ds CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E "error:|^\*\*"
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; q=[x['udid'] for k in sorted(d) if 'watchOS' in k for x in d[k]]; print(q[0])")
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; q=[x['udid'] for k in sorted(d) if 'watchOS' in k for x in d[k] if '40mm' in x['name']] or [x['udid'] for k in sorted(d) if 'watchOS' in k for x in d[k]]; print(q[-1])")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" ds/Build/Products/Debug-watchsimulator/ZenitReloj.app
           lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          foto() { n=$1; shift; lim 15 xcrun simctl terminate "$ID" cl.casanueva.zenit.reloj || true; lim 60 xcrun simctl launch "$ID" cl.casanueva.zenit.reloj -demo "$@"; sleep 15; lim 30 xcrun simctl io "$ID" screenshot --type=png "out/$n.png" || true; }
-          foto inicio; foto inicio
-          foto medir -ver medir
-          foto midiendo -ver medir -midiendo
-          foto guardado -ver medir -guardado
-          foto anotar -ver anotar
+          foto() { n=$1; shift; lim 15 xcrun simctl terminate "$ID" cl.casanueva.zenit.reloj || true; lim 60 xcrun simctl launch "$ID" cl.casanueva.zenit.reloj -demo "$@"; sleep 9; lim 30 xcrun simctl io "$ID" screenshot --type=png "out/$n.png" || true; }
+          foto inicio -hora 7; foto inicio -hora 7
+          foto noche -hora 22
+          foto medir -ver Medir
+          foto anotar -ver Anotar
+          foto pulso -ver pulso
+          foto pulso-midiendo -ver pulso -fase midiendo
+          foto pulso-listo -ver pulso -fase listo
+          foto depie -ver depie -fase listo
+          foto reflejos -ver reflejos -fase midiendo
+          foto reflejos-listo -ver reflejos -fase listo
+          foto bajada -ver bajada -fase listo
+          foto siesta -ver siesta
+          foto siesta-midiendo -ver siesta -fase midiendo
+          foto respirar -ver respirar -fase midiendo
       - name: Dejar las capturas en la rama salida-reloj
         if: always()
         run: |

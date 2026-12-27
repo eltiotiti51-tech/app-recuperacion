@@ -23,7 +23,7 @@ struct DiarioView: View {
     private var hoy: some View {
         Group {
             HStack {
-                Text(e.registro.completo(dia) ? "Diario completo." : "Anotaste \(e.registro.anotados(dia)) de \(e.registro.seguidos.count) hábitos.").font(.callout)
+                Text(e.registro.completo(dia) ? "Diario completo." : "Anotaste \(e.registro.anotados(dia)) de \(e.registro.porAnotar.count) hábitos.").font(.callout)
                 Spacer()
                 Button { atras += 1 } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.disabled(atras >= 13).accessibilityLabel("Día anterior")
                 Text(atras == 0 ? "Hoy" : atras == 1 ? "Ayer" : F.corto(dia)).font(.subheadline.weight(.semibold)).frame(minWidth: 48)
@@ -38,7 +38,7 @@ struct DiarioView: View {
             }
             .lista()
             NavigationLink(value: Ruta.habitos) { Enlace(icono: "slider.horizontal.3", c: .coach, t: "Hábitos y recordatorios", d: "Elige cuáles sigues y a qué hora avisar") }.buttonStyle(.plain).lista()
-            if e.registro.seguidos.contains(.alcohol) { Text("En alcohol, 0 es que no tomaste. Si no anotas nada, queda como «Falta» y no se cuenta.").nota().padding(.horizontal, 4) }
+            if e.registro.seguidos.contains(.alcohol) { Text("El alcohol lo anotas solo cuando tomas. Si no anotas nada, Zenit cuenta que no tomaste.").nota().padding(.horizontal, 4) }
             Text("El impacto aparece cuando hay al menos \(Diario.minimo) días con el hábito y \(Diario.minimo) sin él.").nota().padding(.horizontal, 4)
         }
     }
@@ -152,19 +152,20 @@ struct DiarioView: View {
 
     private func tragos(_ ultima: Bool) -> some View {
         // Los días marcados solo con sí conservan su respuesta, sin cantidad.
-        let v = h.tragos ?? (h.alcohol == false ? 0 : nil)
+        let v = h.tragos ?? (h.alcohol == true ? nil : 0)
         return VStack(spacing: 0) {
             HStack {
                 etiqueta(.alcohol)
                 HStack(spacing: 0) {
                     Button { ponerTragos((v ?? 0) - 1) } label: { Image(systemName: "minus").frame(width: 40, height: 44) }.accessibilityLabel("Menos tragos")
-                    Text(v.map(String.init) ?? (h.alcohol == true ? "Sí" : "Falta")).font(.callout.weight(.semibold)).frame(minWidth: 42).monospacedDigit()
+                    Text(v.map(String.init) ?? "Sí").font(.callout.weight(.semibold)).frame(minWidth: 42).monospacedDigit()
                     Button { ponerTragos((v ?? 0) + 1) } label: { Image(systemName: "plus").frame(width: 40, height: 44) }.accessibilityLabel("Más tragos")
                 }
                 .foregroundColor(.primary).padding(2).background(Color.pista, in: Capsule())
             }
             .padding(.top, 12)
-            Equivalencias().padding(.top, 10).padding(.bottom, 14)
+            // La ayuda aparece solo cuando hay algo que contar.
+            if v != 0 { Equivalencias().padding(.top, 10).padding(.bottom, 14) } else { Color.clear.frame(height: 12) }
             if !ultima { Raya() }
         }
     }

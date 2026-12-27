@@ -3,163 +3,251 @@ import WatchKit
 
 @main
 struct ZenitReloj: App {
+    @WKApplicationDelegateAdaptor(Delegado.self) private var delegado
     var body: some Scene { WindowGroup { NavigationView { Inicio() } } }
 }
 
-extension Color {
-    static let pulso = Color(red: 1, green: 0.392, blue: 0.51)
-    static let ambar = Color(red: 1, green: 0.702, blue: 0.251)
-    static let gris = Color(white: 0.6)
+/// "-demo -ver pulso -fase midiendo" deja una pantalla fija para las capturas de prueba.
+enum Demo {
+    private static func valor(_ k: String) -> String? {
+        let a = ProcessInfo.processInfo.arguments
+        return a.firstIndex(of: k).flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
+    }
+    static let si = ProcessInfo.processInfo.arguments.contains("-demo")
+    static let ver = valor("-ver"), fase = valor("-fase"), hora = valor("-hora").flatMap(Int.init)
+    static var pulso: Int? { fase == nil ? nil : 59 }
+    static var quedan: Double? { fase == nil ? nil : 48 }
+}
+
+/// Todas las funciones, en sus cuatro grupos. Las que faltan se ven apagadas.
+enum Funcion: String, CaseIterable, Identifiable {
+    case pulso, depie, pecho, reflejos, equilibrio, angulo
+    case pesas, bajada, escalon, salto, escalera, moto
+    case siesta, alarma, respirar
+    var id: String { rawValue }
+
+    var nombre: String {
+        ["pulso": "Pulso", "depie": "De pie", "pecho": "Pecho", "reflejos": "Reflejos", "equilibrio": "Equilibrio", "angulo": "Ángulo", "pesas": "Pesas", "bajada": "Bajada",
+         "escalon": "Escalón", "salto": "Salto", "escalera": "Escalera", "moto": "Moto", "siesta": "Siesta", "alarma": "Alarma", "respirar": "Respirar"][rawValue]!
+    }
+    var icono: String { ["pulso": "corazon", "depie": "pie", "reflejos": "rayo", "pesas": "pesa", "bajada": "baja", "siesta": "luna", "respirar": "flor"][rawValue] ?? rawValue }
+    var lista: Bool { [.pulso, .depie, .reflejos, .bajada, .siesta, .respirar].contains(self) }
+
+    @ViewBuilder var vista: some View {
+        switch self {
+        case .pulso: PulsoView()
+        case .depie: DePieView()
+        case .reflejos: ReflejosView()
+        case .bajada: BajadaView()
+        case .siesta: SiestaView()
+        case .respirar: RespirarView()
+        default: EmptyView()
+        }
+    }
+}
+
+enum Grupo: String, CaseIterable, Identifiable {
+    case medir = "Medir", entrenar = "Entrenar", descanso = "Descanso", anotar = "Anotar"
+    var id: String { rawValue }
+    var funciones: [Funcion] {
+        switch self {
+        case .medir: return [.pulso, .depie, .pecho, .reflejos, .equilibrio, .angulo]
+        case .entrenar: return [.pesas, .bajada, .escalon, .salto, .escalera, .moto]
+        case .descanso: return [.siesta, .alarma, .respirar]
+        case .anotar: return []
+        }
+    }
+    var c: Color { [.medir: .rosa, .entrenar: .verde, .descanso: .morado, .anotar: .ambar][self]! }
+    var fin: Color { [.medir: Color(red: 0.8, green: 0.14, blue: 0.3), .entrenar: Color(red: 0.07, green: 0.56, blue: 0.21), .descanso: Color(red: 0.31, green: 0.3, blue: 0.82), .anotar: Color(red: 0.88, green: 0.54, blue: 0)][self]! }
+    var icono: String { [.medir: "corazon", .entrenar: "pesa", .descanso: "luna", .anotar: "mas"][self]! }
 }
 
 struct Inicio: View {
-    @State private var medida: Int?
-    @State private var tragos = 0
-    @State private var tazas = 0
     @State private var sinPermiso = false
+    @State private var abierta: String? = Demo.ver
+    @State private var vuelta = 0
     @Environment(\.scenePhase) private var fase
-    /// "-ver medir" abre directo una pantalla, para las capturas de prueba.
-    @State private var abierta: String? = {
-        let a = ProcessInfo.processInfo.arguments
-        return a.firstIndex(of: "-ver").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
-    }()
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                fila("medir", "heart.fill", .pulso, "Medir", medida.map { "Hoy: \($0) lpm" } ?? "Hoy: falta") { MedirView() }
-                fila("anotar", "wineglass.fill", .ambar, "Anotar", tragos + tazas == 0 ? "Tragos y café" : "\(tragos) \(tragos == 1 ? "trago" : "tragos"), \(tazas) \(tazas == 1 ? "taza" : "tazas")") { AnotarView() }
-                if sinPermiso { Text("Falta el permiso de Salud. Actívalo en Ajustes > Salud > Apps.").font(.footnote).foregroundColor(.gris) }
-            }
-        }
-        .navigationTitle("Zenit")
-        .task { await cargar(pedir: true) }
-        .onChange(of: abierta) { if $0 == nil { Task { await cargar(pedir: false) } } }
-        .onChange(of: fase) { if $0 == .active { Task { await cargar(pedir: false) } } }
-    }
-
-    private func cargar(pedir: Bool) async {
-        if ProcessInfo.processInfo.arguments.contains("-demo") { return }
-        if pedir { sinPermiso = !(await Salud.una.pedir()) }
-        medida = await Salud.una.medicionDeHoy().map { Int($0.quantity.doubleValue(for: Salud.porMinuto).rounded()) }
-        tragos = Salud.una.cuantos(.tragos, await Salud.una.deHoy(.tragos))
-        tazas = Salud.una.cuantos(.tazas, await Salud.una.deHoy(.tazas))
-    }
-
-    private func fila<V: View>(_ id: String, _ icono: String, _ c: Color, _ n: String, _ d: String, @ViewBuilder _ destino: @escaping () -> V) -> some View {
-        NavigationLink(tag: id, selection: $abierta, destination: destino) {
-            HStack(spacing: 10) {
-                Image(systemName: icono).font(.system(size: 16, weight: .semibold)).foregroundColor(.black).frame(width: 34, height: 34).background(c, in: Circle())
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(n).font(.headline)
-                    Text(d).font(.footnote).foregroundColor(.gris).lineLimit(1).minimumScaleFactor(0.7)
+        GeometryReader { g in
+            ScrollView {
+                VStack(spacing: 10) {
+                    Ahora(abierta: $abierta).id(vuelta).frame(height: max(120, g.size.height - 8))
+                    if sinPermiso { Text("Falta el permiso de Salud. Actívalo en Ajustes > Salud > Apps.").font(.system(size: 14)).foregroundColor(.ambar) }
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                        ForEach(Grupo.allCases) { x in
+                            NavigationLink(tag: x.rawValue, selection: $abierta) { destino(x) } label: { TarjetaGrupo(x: x, alto: max(74, g.size.height / 2 - 6)) }.buttonStyle(.plain)
+                        }
+                    }
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.vertical, 4)
         }
+        .background(directos)
+        .navigationTitle("Zenit")
+        .task { if !Demo.si { sinPermiso = !(await Salud.una.pedir()) } }
+        .onChange(of: abierta) { if $0 == nil { vuelta += 1 } }
+        .onChange(of: fase) { if $0 == .active { vuelta += 1 } }
+    }
+
+    /// Enlaces sin dibujo, para abrir una función desde el anillo.
+    private var directos: some View {
+        ForEach(Funcion.allCases.filter(\.lista)) { f in
+            NavigationLink(tag: f.rawValue, selection: $abierta) { f.vista } label: { EmptyView() }.buttonStyle(.plain).opacity(0).accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private func destino(_ x: Grupo) -> some View {
+        if x == .anotar { AnotarView() } else { GrupoView(x: x) }
     }
 }
 
-struct MedirView: View {
-    @StateObject private var m = Medidor()
+private struct TarjetaGrupo: View {
+    let x: Grupo, alto: CGFloat
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Icono(n: x.icono, lado: 24)
+            Spacer(minLength: 0)
+            Text(x.rawValue).font(.system(size: 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .foregroundColor(x == .anotar ? Color(red: 0.17, green: 0.09, blue: 0) : .white)
+        .padding(10).frame(maxWidth: .infinity, alignment: .leading).frame(height: alto)
+        .background(LinearGradient(colors: [x.c, x.fin], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+    }
+}
+
+/// Solo lo que toca a esta hora.
+private struct Ahora: View {
+    @Binding var abierta: String?
+
+    var body: some View {
+        let h = Demo.hora ?? Calendar.current.component(.hour, from: Date())
+        if h >= 5, h < 13 { manana } else if h >= 13, h < 17 { una(.siesta, .morado, "\(Siesta.una.minutos) minutos") }
+        else if h >= 17, h < 21 { una(.bajada, .verde, "Al terminar") } else { una(.respirar, .morado, "Antes de dormir") }
+    }
+
+    private func una(_ f: Funcion, _ c: Color, _ d: String) -> some View {
+        Button { abierta = f.rawValue } label: {
+            Anillo(f: 1, c: c) { VStack(spacing: 4) { Icono(n: f.icono, lado: 30).foregroundColor(c); Cifra(v: f.nombre, d: d, t: 20) } }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var manana: some View {
+        let q: [Funcion] = [.pulso, .depie, .reflejos], hechas = q.filter { Demo.si ? $0 == .pulso : Historial.deHoy($0.rawValue) != nil }, sigue = q.first { !hechas.contains($0) }
+        return Button { abierta = (sigue ?? .pulso).rawValue } label: {
+            ZStack {
+                ForEach(Array(q.enumerated()), id: \.offset) { i, f in
+                    let a = Double(i) / 3 + 0.032, b = Double(i + 1) / 3 - 0.032
+                    Circle().trim(from: a, to: b).stroke(Color.rosa.opacity(hechas.contains(f) ? 1 : 0.24), style: StrokeStyle(lineWidth: 13, lineCap: .round)).rotationEffect(.degrees(-90))
+                }
+                VStack(spacing: 1) {
+                    if let s = sigue {
+                        Cifra(v: "\(hechas.count) de 3", t: 30)
+                        Text("Sigue: \(s.nombre.lowercased())").font(.system(size: 13, weight: .semibold)).foregroundColor(.rosa)
+                    } else { Cifra(v: "\(Int((Historial.deHoy("pulso") ?? 0).rounded()))", d: "Mañana lista", t: 38, c: .verde) }
+                }
+                .padding(18)
+            }
+            .padding(7).contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct GrupoView: View {
+    let x: Grupo
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 5), GridItem(.flexible(), spacing: 5)], spacing: 5) {
+                ForEach(x.funciones) { f in
+                    if f.lista { NavigationLink { f.vista } label: { cuadro(f) }.buttonStyle(.plain) } else { cuadro(f).opacity(0.38).accessibilityLabel("\(f.nombre), pronto") }
+                }
+            }
+        }
+        .navigationTitle(x.rawValue)
+    }
+
+    private func cuadro(_ f: Funcion) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Icono(n: f.icono, lado: 14).foregroundColor(.black).frame(width: 24, height: 24).background(x.c, in: Circle())
+            Text(f.nombre).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.tarjeta, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+    }
+}
+
+struct SiestaView: View {
+    @ObservedObject private var s = Siesta.una
+    @State private var ahora = Date()
+    @State private var giro = 20.0
 
     var body: some View {
         Group {
-            switch m.fase {
-            case .listo:
-                VStack(spacing: 10) {
-                    Text("Acostado o sentado, sin hablar, 2 minutos.").font(.footnote).foregroundColor(.gris).multilineTextAlignment(.center)
-                    Button("Empezar") { m.empezar() }.buttonStyle(.bordered).tint(.pulso)
-                }
-            case .midiendo:
+            if s.sonando {
+                VStack(spacing: 10) { Icono(n: "luna", lado: 40).foregroundColor(.morado); Text("Hora de despertar").font(.headline); Button("Listo") { s.parar() }.buttonStyle(Boton(c: .morado)) }
+            } else if let f = Demo.fase == "midiendo" ? ahora.addingTimeInterval(1100) : s.hasta, f > ahora {
                 VStack(spacing: 6) {
-                    ZStack {
-                        Circle().stroke(Color.pulso.opacity(0.2), lineWidth: 9)
-                        Circle().trim(from: 0, to: 1 - m.quedan / Medidor.duracion).stroke(Color.pulso, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
-                        VStack(spacing: 0) {
-                            Image(systemName: "heart.fill").font(.footnote).foregroundColor(.pulso)
-                            Text(m.pulso.map(String.init) ?? "--").font(.system(size: 36, weight: .semibold, design: .rounded)).monospacedDigit()
-                            Text(String(format: "%d:%02d", Int(m.quedan.rounded(.up)) / 60, Int(m.quedan.rounded(.up)) % 60)).font(.footnote).foregroundColor(.gris).monospacedDigit()
-                        }
-                    }
-                    .padding(6)
-                    Text("Quédate quieto").font(.footnote).foregroundColor(.gris)
+                    Anillo(f: f.timeIntervalSince(ahora) / (Double(s.minutos) * 60), c: .morado) { Cifra(v: reloj(f.timeIntervalSince(ahora)), d: "Hasta \(hora(f))", t: 32) }
+                    Button("Cancelar") { s.parar() }.font(.system(size: 15, weight: .medium)).foregroundColor(.gris).buttonStyle(.plain).frame(height: 24)
                 }
-            case .guardado(let v):
+            } else {
                 VStack(spacing: 6) {
-                    (Text("\(v)").font(.system(size: 46, weight: .semibold, design: .rounded)) + Text(" lpm").font(.headline).foregroundColor(.gris))
-                    Text("Guardado. Ahora abre Respirar 1 minuto para tu HRV.").font(.footnote).foregroundColor(.gris).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    Cifra(v: "\(s.minutos)", d: "minutos. Gira la corona", t: 48)
+                    if let e = s.error { Text(e).font(.system(size: 13)).foregroundColor(.ambar).multilineTextAlignment(.center) }
+                    Button("Dormir") { s.empezar() }.buttonStyle(Boton(c: .morado))
                 }
-            case .falla(let t):
-                VStack(spacing: 10) {
-                    Text(t).font(.footnote).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    Button("Repetir") { m.empezar() }.buttonStyle(.bordered).tint(.pulso)
-                }
+                .padding(.horizontal, 4)
+                .focusable()
+                .digitalCrownRotation($giro, from: 5, through: 90, by: 5, sensitivity: .low, isHapticFeedbackEnabled: true)
+                .onChange(of: giro) { s.minutos = Int($0 / 5) * 5 }
             }
         }
-        .padding(.horizontal, 4)
-        .navigationTitle("Medir")
-        .onDisappear { if m.fase == .midiendo { m.cancelar() } }
-        #if DEBUG
-        .onAppear {
-            let a = ProcessInfo.processInfo.arguments
-            if a.contains("-midiendo") { m.demo(.midiendo) }
-            if a.contains("-guardado") { m.demo(.guardado(58)) }
-        }
-        #endif
+        .navigationTitle("Siesta")
+        .onAppear { giro = Double(s.minutos) }
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { ahora = $0 }
     }
+
+    private func hora(_ d: Date) -> String { let c = Calendar.current.dateComponents([.hour, .minute], from: d); return String(format: "%d:%02d", c.hour ?? 0, c.minute ?? 0) }
 }
 
 struct AnotarView: View {
-    var body: some View {
-        TabView { ForEach(Anotable.allCases, id: \.self) { Contador(x: $0) } }
-            .tabViewStyle(.page)
-            .navigationTitle("Anotar")
-    }
-}
-
-struct Contador: View {
-    let x: Anotable
-    @State private var n = 0
-    @State private var guardado = 0
-    @State private var estado = ""
+    @State private var n: [Anotable: Int] = [:]
     @State private var ocupado = false
+    @State private var falla = false
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text(x == .tragos ? "Tragos hoy" : "Tazas de café hoy").font(.footnote).foregroundColor(.gris)
-            HStack {
-                boton("minus", "Menos") { n = max(0, n - 1) }
-                Text("\(n)").font(.system(size: 44, weight: .semibold, design: .rounded)).monospacedDigit().frame(maxWidth: .infinity)
-                boton("plus", "Más") { n = min(30, n + 1) }
+        VStack(spacing: 6) {
+            HStack(spacing: 8) { circulo(.tragos, .ambar, "copa", "Tragos"); circulo(.tazas, .cafe, "taza", "Cafés") }
+            Text(falla ? "No se guardó. Revisa el permiso de Salud." : "Toca para sumar 1").font(.system(size: 13)).foregroundColor(falla ? .ambar : .gris).multilineTextAlignment(.center)
+            Button("Deshacer") { Task { await hacer { await Salud.una.deshacer() } } }
+                .font(.system(size: 15, weight: .semibold)).buttonStyle(.plain).frame(maxWidth: .infinity).frame(height: 32).background(Color(white: 0.17), in: Capsule())
+                .padding(.horizontal, 24).disabled(ocupado || n.values.reduce(0, +) == 0).opacity(n.values.reduce(0, +) == 0 ? 0.4 : 1)
+        }
+        .navigationTitle("Anotar")
+        .task { if Demo.si { n = [.tragos: 3, .tazas: 2] } else { await leer() } }
+    }
+
+    private func circulo(_ x: Anotable, _ c: Color, _ i: String, _ t: String) -> some View {
+        Button { Task { await hacer { await Salud.una.sumar(x) } } } label: {
+            VStack(spacing: 3) {
+                Anillo(f: Double(n[x] ?? 0) / 6, c: c, ancho: 8) { Cifra(v: "\(n[x] ?? 0)", t: 30) }.aspectRatio(1, contentMode: .fit)
+                HStack(spacing: 4) { Icono(n: i, lado: 15).foregroundColor(c); Text(t).font(.system(size: 14, weight: .medium)) }
             }
-            Button(estado.isEmpty ? "Guardar" : estado) { Task { await guardar() } }.buttonStyle(.bordered).tint(.ambar).disabled(ocupado || n == guardado)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 8)
-        .task {
-            if ProcessInfo.processInfo.arguments.contains("-demo") { n = 3; return }
-            guardado = Salud.una.cuantos(x, await Salud.una.deHoy(x))
-            n = guardado
-        }
-        .onChange(of: n) { if $0 != guardado { estado = "" } }
+        .buttonStyle(.plain).disabled(ocupado).accessibilityLabel("\(t): \(n[x] ?? 0). Sumar uno")
     }
 
-    private func boton(_ i: String, _ t: String, _ f: @escaping () -> Void) -> some View {
-        Button(action: f) { Image(systemName: i).font(.title3.weight(.semibold)).frame(width: 44, height: 44).background(Color(white: 0.17), in: Circle()) }
-            .buttonStyle(.plain).disabled(ocupado).accessibilityLabel(t)
-    }
-
-    private func guardar() async {
+    private func hacer(_ f: @escaping () async -> Bool) async {
         ocupado = true
-        defer { ocupado = false }
-        if await Salud.una.dejar(x, en: n) {
-            guardado = n
-            estado = "Guardado"
-            WKInterfaceDevice.current().play(.success)
-        } else {
-            estado = "No se guardó"
-            WKInterfaceDevice.current().play(.failure)
-        }
+        falla = !(await f())
+        WKInterfaceDevice.current().play(falla ? .failure : .click)
+        await leer()
+        ocupado = false
+    }
+
+    private func leer() async {
+        for x in Anotable.allCases { n[x] = Salud.una.cuantos(x, await Salud.una.deHoy(x)) }
     }
 }

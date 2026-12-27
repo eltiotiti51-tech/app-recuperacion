@@ -330,7 +330,7 @@ if args.count < 2 || args[1] == "pruebas" {
     rh.habitos[hoyDemo] = Habitos(alcohol: false, cafeina: 1, pantalla: 0, creatina: true)
     ver("diario solo si falta", cu(Plan.crear(res, rh, encendidos: todos, vence: nil, ahora: tarde), "diario-0") == "20261224 21:30")
     rh.apagados = [.suplementos]
-    ver("al apagar un hábito el diario queda completo", rh.completo(hoyDemo) && rh.anotados(hoyDemo) == 4 && cu(Plan.crear(res, rh, encendidos: todos, vence: nil, ahora: tarde), "diario-0") == "no"
+    ver("al apagar un hábito el diario queda completo", rh.completo(hoyDemo) && rh.anotados(hoyDemo) == 3 && cu(Plan.crear(res, rh, encendidos: todos, vence: nil, ahora: tarde), "diario-0") == "no"
         && !Diario.impacto(res, rh).listos.contains { $0.nombre == "Suplementos" } && !Diario.impacto(res, rh).faltan.contains { $0.nombre == "Suplementos" })
     rh.recordatorios = ["creatina": 20 * 60 + 30, "cafeina": 21 * 60, "suplementos": 21 * 60]
     func pedir() -> [Plan.Item] { Plan.crear(res, rh, encendidos: [], vence: nil, ahora: tarde) }
@@ -349,6 +349,11 @@ if args.count < 2 || args[1] == "pruebas" {
     ver("el diario antiguo se conserva", hv.alcohol == true && hv.tragos == nil && hv.anotado(.alcohol))
     hv.anotar(tragos: 3); let tres = hv; hv.anotar(tragos: 0)
     ver("los tragos y el sí o no van juntos", tres.alcohol == true && tres.tragos == 3 && hv.alcohol == false && hv.tragos == 0 && hv.cafeina == 1)
+    var rn = Registro()
+    rn.habitos = [20261201: Habitos(creatina: true), 20261210: Habitos(alcohol: true)]
+    ver("sin anotar es que no tomó", rn.tomo(20261205) == false && rn.tomo(20261210) == true && rn.tomo(20261120) == nil && Registro().tomo(20261205) == nil && !rn.porAnotar.contains(.alcohol))
+    var r0 = r; r0.habitos[Cal.sumar(hoyDemo, -1)]?.alcohol = nil
+    ver("sin alcohol no aparece en lo que influye", res.hoy.map { x in !Diario.influencias(res, r0, x).contains { $0.tipo == .alcohol } } == true)
     ver("sin tragos anotados no aparece", Diario.tragos(res, r) == nil)
     var rt = r
     let peores = res.dias.suffix(88).filter { $0.recuperacion != nil }.sorted { $0.recuperacion! < $1.recuperacion! }

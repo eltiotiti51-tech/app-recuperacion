@@ -58,7 +58,8 @@ extension Diario {
         }
         var s: [Influencia] = []
 
-        if reg.seguidos.contains(.alcohol) {
+        // Sin alcohol no hay nada que explicar: la fila aparece solo si hubo.
+        if reg.seguidos.contains(.alcohol), h?.alcohol == true {
             let t = tragos(r, reg), n = h?.tragos ?? (h?.alcohol == false ? 0 : nil)
             var valor = "Falta", texto = "Anótalo en el Diario, en el día de ayer.", mias = noches("Alcohol", "Cuando tomas alcohol")
             if let n {
