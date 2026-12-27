@@ -15,6 +15,7 @@ enum Demo {
     }
     static let si = ProcessInfo.processInfo.arguments.contains("-demo")
     static let ver = valor("-ver"), fase = valor("-fase"), hora = valor("-hora").flatMap(Int.init)
+    static let chico = ProcessInfo.processInfo.arguments.contains("-chico")
     static var pulso: Int? { fase == nil ? nil : 59 }
     static var quedan: Double? { fase == nil ? nil : 48 }
 }
@@ -73,15 +74,16 @@ struct Inicio: View {
             ScrollView {
                 VStack(spacing: 10) {
                     Ahora(abierta: $abierta).id(vuelta).frame(height: max(120, g.size.height - 8))
-                    if sinPermiso { Text("Falta el permiso de Salud. Actívalo en Ajustes > Salud > Apps.").font(.system(size: 14)).foregroundColor(.ambar) }
+                    if sinPermiso { Text("Falta el permiso de Salud. Actívalo en Ajustes > Salud > Apps.").font(.system(size: z(14))).foregroundColor(.ambar) }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
                         ForEach(Grupo.allCases) { x in
-                            NavigationLink(tag: x.rawValue, selection: $abierta) { destino(x) } label: { TarjetaGrupo(x: x, alto: max(74, g.size.height / 2 - 6)) }.buttonStyle(.plain)
+                            NavigationLink(tag: x.rawValue, selection: $abierta) { destino(x) } label: { TarjetaGrupo(x: x, alto: max(62, g.size.height / 2 - 6)) }.buttonStyle(.plain)
                         }
                     }
                 }
             }
         }
+        .enChico()
         .background(directos)
         .navigationTitle("Zenit")
         .task { if !Demo.si { sinPermiso = !(await Salud.una.pedir()) } }
@@ -92,15 +94,16 @@ struct Inicio: View {
     /// Enlaces sin dibujo, para abrir una función desde el anillo.
     private var directos: some View {
         Group {
-        NavigationLink(tag: "anotar", selection: $abierta) { AnotarView() } label: { EmptyView() }.buttonStyle(.plain).opacity(0).accessibilityHidden(true)
+        ForEach([Grupo.entrenar, .descanso]) { x in NavigationLink(tag: "g" + x.rawValue, selection: $abierta) { GrupoView(x: x).enChico() } label: { EmptyView() }.buttonStyle(.plain).opacity(0).accessibilityHidden(true) }
+        NavigationLink(tag: "anotar", selection: $abierta) { AnotarView().enChico() } label: { EmptyView() }.buttonStyle(.plain).opacity(0).accessibilityHidden(true)
         ForEach(Funcion.allCases.filter(\.lista)) { f in
-            NavigationLink(tag: f.rawValue, selection: $abierta) { f.vista } label: { EmptyView() }.buttonStyle(.plain).opacity(0).accessibilityHidden(true)
+            NavigationLink(tag: f.rawValue, selection: $abierta) { f.vista.enChico() } label: { EmptyView() }.buttonStyle(.plain).opacity(0).accessibilityHidden(true)
         }
         }
     }
 
     @ViewBuilder private func destino(_ x: Grupo) -> some View {
-        if x == .anotar { AnotarView() } else { GrupoView(x: x) }
+        if x == .anotar { AnotarView() } else { GrupoView(x: x).enChico() }
     }
 }
 
@@ -110,10 +113,10 @@ private struct TarjetaGrupo: View {
         VStack(alignment: .leading, spacing: 0) {
             Icono(n: x.icono, lado: 24)
             Spacer(minLength: 0)
-            Text(x.rawValue).font(.system(size: 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(x.rawValue).font(.system(size: z(15), weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .foregroundColor(x == .anotar ? Color(red: 0.17, green: 0.09, blue: 0) : .white)
-        .padding(10).frame(maxWidth: .infinity, alignment: .leading).frame(height: alto)
+        .padding(z(10)).frame(maxWidth: .infinity, alignment: .leading).frame(height: alto)
         .background(LinearGradient(colors: [x.c, x.fin], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
     }
 }
@@ -141,15 +144,15 @@ private struct Ahora: View {
             ZStack {
                 ForEach(Array(q.enumerated()), id: \.offset) { i, f in
                     let a = Double(i) / 3 + 0.032, b = Double(i + 1) / 3 - 0.032
-                    Circle().trim(from: a, to: b).stroke(Color.rosa.opacity(hechas.contains(f) ? 1 : 0.24), style: StrokeStyle(lineWidth: 13, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Circle().trim(from: a, to: b).stroke(Color.rosa.opacity(hechas.contains(f) ? 1 : 0.24), style: StrokeStyle(lineWidth: z(13), lineCap: .round)).rotationEffect(.degrees(-90))
                 }
                 VStack(spacing: 1) {
                     if let s = sigue {
                         Cifra(v: "\(hechas.count) de 3", t: 30)
-                        Text("Sigue: \(s.nombre.lowercased())").font(.system(size: 13, weight: .semibold)).foregroundColor(.rosa)
+                        Text("Sigue: \(s.nombre.lowercased())").font(.system(size: z(13), weight: .semibold)).foregroundColor(.rosa)
                     } else { Cifra(v: "\(Int((Historial.deHoy("pulso") ?? 0).rounded()))", d: "Mañana lista", t: 38, c: .verde) }
                 }
-                .padding(18)
+                .padding(z(19))
             }
             .padding(7).contentShape(Circle())
         }
@@ -171,11 +174,11 @@ struct GrupoView: View {
     }
 
     private func cuadro(_ f: Funcion) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Icono(n: f.icono, lado: 14).foregroundColor(.black).frame(width: 24, height: 24).background(x.c, in: Circle())
-            Text(f.nombre).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+        VStack(alignment: .leading, spacing: z(4)) {
+            Icono(n: f.icono, lado: 13).foregroundColor(.black).frame(width: z(22), height: z(22)).background(x.c, in: Circle())
+            Text(f.nombre).font(.system(size: z(14), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
         }
-        .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, z(8)).padding(.vertical, z(6)).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.tarjeta, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 }
@@ -191,13 +194,13 @@ struct SiestaView: View {
                 VStack(spacing: 10) { Icono(n: "luna", lado: 40).foregroundColor(.morado); Text("Hora de despertar").font(.headline); Button("Listo") { s.parar() }.buttonStyle(Boton(c: .morado)) }
             } else if let f = Demo.fase == "midiendo" ? ahora.addingTimeInterval(1100) : s.hasta, f > ahora {
                 VStack(spacing: 6) {
-                    Anillo(f: f.timeIntervalSince(ahora) / (Double(s.minutos) * 60), c: .morado, ancho: 11) { Cifra(v: reloj(f.timeIntervalSince(ahora)), d: "Hasta \(hora(f))", t: 32) }
-                    Button("Cancelar") { s.parar() }.font(.system(size: 15, weight: .medium)).foregroundColor(.gris).buttonStyle(.plain).frame(height: 24)
+                    Anillo(f: f.timeIntervalSince(ahora) / (Double(s.minutos) * 60), c: .morado, grueso: 11) { Cifra(v: reloj(f.timeIntervalSince(ahora)), d: "Hasta \(hora(f))", t: 32) }
+                    Button("Cancelar") { s.parar() }.font(.system(size: z(15), weight: .medium)).foregroundColor(.gris).buttonStyle(.plain).frame(height: z(24))
                 }
             } else {
                 VStack(spacing: 6) {
                     Cifra(v: "\(s.minutos) min", d: "Gira la corona", t: 48)
-                    if let e = s.error { Text(e).font(.system(size: 13)).foregroundColor(.ambar).multilineTextAlignment(.center) }
+                    if let e = s.error { Text(e).font(.system(size: z(13))).foregroundColor(.ambar).multilineTextAlignment(.center) }
                     Button("Dormir") { s.empezar() }.buttonStyle(Boton(c: .morado))
                 }
                 .padding(.horizontal, 4)
@@ -222,9 +225,9 @@ struct AnotarView: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 8) { circulo(.tragos, .ambar, "copa", "Tragos"); circulo(.tazas, .cafe, "taza", "Cafés") }
-            Text(falla ? "No se guardó. Revisa el permiso de Salud." : "Toca para sumar 1").font(.system(size: 13)).foregroundColor(falla ? .ambar : .gris).multilineTextAlignment(.center)
+            Text(falla ? "No se guardó. Revisa el permiso de Salud." : "Toca para sumar 1").font(.system(size: z(13))).foregroundColor(falla ? .ambar : .gris).multilineTextAlignment(.center)
             Button("Deshacer") { Task { await hacer { await Salud.una.deshacer() } } }
-                .font(.system(size: 15, weight: .semibold)).buttonStyle(.plain).frame(maxWidth: .infinity).frame(height: 32).background(Color(white: 0.17), in: Capsule())
+                .font(.system(size: z(15), weight: .semibold)).buttonStyle(.plain).frame(maxWidth: .infinity).frame(height: z(32)).background(Color(white: 0.17), in: Capsule())
                 .padding(.horizontal, 24).disabled(ocupado || n.values.reduce(0, +) == 0).opacity(n.values.reduce(0, +) == 0 ? 0.4 : 1)
         }
         .navigationTitle("Anotar")
@@ -234,8 +237,8 @@ struct AnotarView: View {
     private func circulo(_ x: Anotable, _ c: Color, _ i: String, _ t: String) -> some View {
         Button { Task { await hacer { await Salud.una.sumar(x) } } } label: {
             VStack(spacing: 3) {
-                Anillo(f: Double(n[x] ?? 0) / 6, c: c, ancho: 8) { Cifra(v: "\(n[x] ?? 0)", t: 30) }.aspectRatio(1, contentMode: .fit)
-                HStack(spacing: 4) { Icono(n: i, lado: 15).foregroundColor(c); Text(t).font(.system(size: 14, weight: .medium)) }
+                Anillo(f: Double(n[x] ?? 0) / 6, c: c, grueso: 8) { Cifra(v: "\(n[x] ?? 0)", t: 30) }.aspectRatio(1, contentMode: .fit)
+                HStack(spacing: 4) { Icono(n: i, lado: 15).foregroundColor(c); Text(t).font(.system(size: z(14), weight: .medium)) }
             }
             .contentShape(Rectangle())
         }

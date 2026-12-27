@@ -1,4 +1,16 @@
 import SwiftUI
+import WatchKit
+
+/// Todo se dibujó para 42 mm; en 38 mm se achica en proporción.
+let escala: CGFloat = min(1, max(0.8, (Demo.chico ? 136 : WKInterfaceDevice.current().screenBounds.width) / 156))
+func z(_ x: CGFloat) -> CGFloat { x * escala }
+
+/// En las capturas de prueba, encierra la pantalla en lo que mide un reloj de 38 mm.
+extension View {
+    @ViewBuilder func enChico() -> some View {
+        if Demo.chico { frame(width: 136, height: 150).clipped().overlay(Rectangle().stroke(Color.gris.opacity(0.7), lineWidth: 0.5)) } else { self }
+    }
+}
 
 extension Color {
     static let rosa = Color(red: 1, green: 0.392, blue: 0.51)
@@ -12,14 +24,19 @@ extension Color {
 
 struct Icono: View {
     let n: String, lado: CGFloat
-    var body: some View { Image(n).resizable().renderingMode(.template).scaledToFit().frame(width: lado, height: lado) }
+    var body: some View { Image(n).resizable().renderingMode(.template).scaledToFit().frame(width: z(lado), height: z(lado)) }
 }
 
 /// Anillo grueso, como los de Actividad.
 struct Anillo<C: View>: View {
-    var f: Double, c: Color, ancho: CGFloat = 13
+    var f: Double, c: Color, grueso: CGFloat = 13
     @ViewBuilder var centro: C
     var body: some View {
+        let ancho = z(grueso)
+        return cuerpo(ancho)
+    }
+
+    private func cuerpo(_ ancho: CGFloat) -> some View {
         GeometryReader { g in
             let d = min(g.size.width, g.size.height)
             ZStack {
@@ -57,8 +74,8 @@ struct Cifra: View {
     var v: String, d: String = "", t: CGFloat = 44, c: Color = .gris
     var body: some View {
         VStack(spacing: 0) {
-            Text(v).font(.system(size: t, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-            if !d.isEmpty { Text(d).font(.system(size: 14, weight: .medium)).foregroundColor(c).lineLimit(1).minimumScaleFactor(0.6) }
+            Text(v).font(.system(size: z(t), weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+            if !d.isEmpty { Text(d).font(.system(size: z(14), weight: .medium)).foregroundColor(c).lineLimit(1).minimumScaleFactor(0.6) }
         }
     }
 }
@@ -69,7 +86,7 @@ struct Par: View {
         HStack {
             ForEach([0, 1], id: \.self) { i in
                 let x = i == 0 ? a : b
-                VStack(spacing: 0) { Text(x.0).font(.system(size: 13)).foregroundColor(.gris); Text(x.1).font(.system(size: 18, weight: .semibold)).monospacedDigit() }.frame(maxWidth: .infinity)
+                VStack(spacing: 0) { Text(x.0).font(.system(size: z(13))).foregroundColor(.gris); Text(x.1).font(.system(size: z(18), weight: .semibold)).monospacedDigit() }.frame(maxWidth: .infinity)
             }
         }
     }
@@ -78,7 +95,7 @@ struct Par: View {
 struct Boton: ButtonStyle {
     var c: Color
     func makeBody(configuration q: Configuration) -> some View {
-        q.label.font(.system(size: 17, weight: .semibold)).foregroundColor(.black).frame(maxWidth: .infinity).frame(height: 40)
+        q.label.font(.system(size: z(17), weight: .semibold)).foregroundColor(.black).frame(maxWidth: .infinity).frame(height: z(40))
             .background(c.opacity(q.isPressed ? 0.7 : 1), in: Capsule())
     }
 }
@@ -89,9 +106,9 @@ struct Antes: View {
     let partir: () -> Void
     var body: some View {
         ScrollView {
-            VStack(spacing: 8) {
-                Icono(n: icono, lado: 28).foregroundColor(c)
-                Text(error ?? texto).font(.system(size: 15)).foregroundColor(error == nil ? .white : .ambar).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: z(7)) {
+                Icono(n: icono, lado: 26).foregroundColor(c)
+                Text(error ?? texto).font(.system(size: z(15))).foregroundColor(error == nil ? .white : .ambar).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 Button(boton, action: partir).buttonStyle(Boton(c: c))
             }
             .padding(.horizontal, 4)

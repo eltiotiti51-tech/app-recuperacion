@@ -35,7 +35,7 @@ struct PulsoView: View {
 
     private func resultado(_ v: Double) -> some View {
         let x = Contra("pulso", v, unidad: "lpm", mejorBajo: true, margen: 2)
-        return VStack(spacing: 8) { Anillo(f: 1, c: .rosa) { Cifra(v: "\(Int(v.rounded()))", d: "lpm") }; Text(x.texto).font(.system(size: 14, weight: .medium)).foregroundColor(x.c).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+        return VStack(spacing: 8) { Anillo(f: 1, c: .rosa) { Cifra(v: "\(Int(v.rounded()))", d: "lpm") }; Text(x.texto).font(.system(size: z(14), weight: .medium)).foregroundColor(x.c).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
     }
 
     private func avanzar() {
@@ -69,14 +69,14 @@ struct DePieView: View {
         Group {
             if let r = listo {
                 VStack(spacing: 6) {
-                    Anillo(f: min(1, (r.1 - r.0) / 40), c: .rosa, ancho: 11) { Cifra(v: String(format: "%+d", Int((r.1 - r.0).rounded())), d: "al pararte", t: 38) }
+                    Anillo(f: min(1, (r.1 - r.0) / 40), c: .rosa, grueso: 11) { Cifra(v: String(format: "%+d", Int((r.1 - r.0).rounded())), d: "al pararte", t: 38) }
                     Par(a: ("Acostado", "\(Int(r.0.rounded()))"), b: ("De pie", "\(Int(r.1.rounded()))"))
                 }
             } else if let i = inicio {
                 let s = Demo.fase == nil ? ahora.timeIntervalSince(i) : 120, parado = s >= mitad
                 VStack(spacing: 4) {
                     Anillo(f: s / (2 * mitad), c: .rosa) { Cifra(v: (Demo.pulso ?? p.pulso).map(String.init) ?? "--", d: reloj((parado ? 2 : 1) * mitad - s), t: 38) }
-                    Text(parado ? "Quédate de pie" : "Quédate acostado").font(.system(size: 16, weight: .semibold))
+                    Text(parado ? "Quédate de pie" : "Quédate acostado").font(.system(size: z(16), weight: .semibold))
                 }
             } else {
                 Antes(icono: "pie", c: .rosa, texto: "Acuéstate. Cuando vibre, párate y quédate quieto. Son 3 minutos. Si te mareas, siéntate.", error: falla ?? p.error) { p.empezar(); avisado = false; inicio = Date(); vibrar(.start) }
@@ -131,9 +131,9 @@ struct ReflejosView: View {
                 ZStack {
                     Circle().fill(fase == .toca ? Color.rosa : Color.tarjeta)
                     switch fase {
-                    case .toca: Text("¡Toca!").font(.system(size: 34, weight: .bold)).foregroundColor(.black)
+                    case .toca: Text("¡Toca!").font(.system(size: z(34), weight: .bold)).foregroundColor(.black)
                     case .muestra: Cifra(v: ultimo > 0 ? "\(ultimo)" : "Antes", d: ultimo > 0 ? "ms" : "de tiempo", t: 34)
-                    default: Text("Espera").font(.system(size: 17)).foregroundColor(.gris)
+                    default: Text("Espera").font(.system(size: z(17))).foregroundColor(.gris)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
@@ -155,8 +155,8 @@ struct ReflejosView: View {
         let v = Historial.mediana(tiempos), n = tiempos.filter { $0 > corte }.count, x = Contra("reflejos", v, unidad: "ms", mejorBajo: true, margen: 12)
         VStack(spacing: 5) {
             Anillo(f: (600 - v) / 450, c: .rosa) { Cifra(v: "\(Int(v.rounded()))", d: "ms", t: 40) }
-            Text(x.texto).font(.system(size: 14, weight: .medium)).foregroundColor(x.c).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            Text(n == 1 ? "1 distracción" : "\(n) distracciones").font(.system(size: 13)).foregroundColor(.gris)
+            Text(x.texto).font(.system(size: z(14), weight: .medium)).foregroundColor(x.c).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text(n == 1 ? "1 distracción" : "\(n) distracciones").font(.system(size: z(13))).foregroundColor(.gris)
         }
     }
 
@@ -227,14 +227,14 @@ struct BajadaView: View {
         Group {
             if let r = listo {
                 VStack(spacing: 6) {
-                    Anillo(f: min(1, (r.0 - r.1) / 60), c: .verde, ancho: 11) { Cifra(v: "−\(Int((r.0 - r.1).rounded()))", d: "en 1 minuto", t: 38) }
+                    Anillo(f: min(1, (r.0 - r.1) / 60), c: .verde, grueso: 11) { Cifra(v: "−\(Int((r.0 - r.1).rounded()))", d: "en 1 minuto", t: 38) }
                     Par(a: ("Al parar", "\(Int(r.0.rounded()))"), b: ("Después", "\(Int(r.1.rounded()))"))
                 }
             } else if let i = inicio {
                 let s = Demo.fase == nil ? ahora.timeIntervalSince(i) : 25
                 VStack(spacing: 4) {
                     Anillo(f: s / 60, c: .verde) { Cifra(v: (Demo.pulso ?? p.pulso).map(String.init) ?? "--", d: reloj(60 - s), t: 38) }
-                    Text("Quédate quieto").font(.system(size: 16, weight: .semibold))
+                    Text("Quédate quieto").font(.system(size: z(16), weight: .semibold))
                 }
             } else {
                 Antes(icono: "baja", c: .verde, texto: "Termina tu entrenamiento en el reloj y toca Empezar al tiro. Dura 1 minuto.", error: falla ?? p.error) { partir() }
@@ -287,21 +287,21 @@ struct RespirarView: View {
             if let r = listo {
                 VStack(spacing: 8) {
                     Anillo(f: 1, c: .morado) { Cifra(v: "\(r.1)", d: "lpm") }
-                    Text(r.1 < r.0 ? "\(r.0 - r.1) menos que al partir" : "Igual que al partir").font(.system(size: 15, weight: .medium)).foregroundColor(r.1 < r.0 ? .verde : .gris)
+                    Text(r.1 < r.0 ? "\(r.0 - r.1) menos que al partir" : "Igual que al partir").font(.system(size: z(15), weight: .medium)).foregroundColor(r.1 < r.0 ? .verde : .gris)
                 }
             } else if inicio != nil {
                 let dentro = paso % 2 == 0
                 VStack(spacing: 2) {
                     ZStack {
                         ForEach([1.0, 0.76, 0.52], id: \.self) { k in Circle().fill(Color.morado.opacity(k == 1 ? 0.16 : k > 0.6 ? 0.3 : 0.65)).scaleEffect(k * (dentro ? 1 : 0.62)) }
-                        Text(dentro ? "Inhala" : "Exhala").font(.system(size: 19, weight: .semibold))
+                        Text(dentro ? "Inhala" : "Exhala").font(.system(size: z(19), weight: .semibold))
                     }
                     .animation(Demo.fase == nil ? .easeInOut(duration: ciclo) : nil, value: dentro)
                     HStack(spacing: 5) {
                         Icono(n: "corazon", lado: 15).foregroundColor(.rosa)
-                        Text((Demo.pulso ?? p.pulso).map(String.init) ?? "--").font(.system(size: 18, weight: .semibold)).monospacedDigit()
+                        Text((Demo.pulso ?? p.pulso).map(String.init) ?? "--").font(.system(size: z(18), weight: .semibold)).monospacedDigit()
                         Spacer()
-                        Text(reloj(Demo.quedan ?? dura - ahora.timeIntervalSince(inicio!))).font(.system(size: 15)).foregroundColor(.gris).monospacedDigit()
+                        Text(reloj(Demo.quedan ?? dura - ahora.timeIntervalSince(inicio!))).font(.system(size: z(15))).foregroundColor(.gris).monospacedDigit()
                     }
                     .padding(.horizontal, 6)
                 }
