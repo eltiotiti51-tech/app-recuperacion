@@ -4,7 +4,7 @@ import WatchKit
 @main
 struct ZenitReloj: App {
     @WKApplicationDelegateAdaptor(Delegado.self) private var delegado
-    var body: some Scene { WindowGroup { NavigationView { Inicio() } } }
+    var body: some Scene { WindowGroup { if Demo.pase { Pase() } else { NavigationView { Inicio() } } } }
 }
 
 /// "-demo -ver pulso -fase midiendo" deja una pantalla fija para las capturas de prueba.
@@ -14,8 +14,9 @@ enum Demo {
         return a.firstIndex(of: k).flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
     }
     static let si = ProcessInfo.processInfo.arguments.contains("-demo")
-    static let ver = valor("-ver"), fase = valor("-fase"), hora = valor("-hora").flatMap(Int.init)
-    static let chico = ProcessInfo.processInfo.arguments.contains("-chico")
+    static let pase = ProcessInfo.processInfo.arguments.contains("-pase")
+    static var ver = valor("-ver"), fase = valor("-fase"), hora = valor("-hora").flatMap(Int.init)
+    static let chico = ProcessInfo.processInfo.arguments.contains("-chico") || pase
     static var pulso: Int? { fase == nil ? nil : 59 }
     static var quedan: Double? { fase == nil ? nil : 48 }
 }
@@ -61,6 +62,28 @@ enum Grupo: String, CaseIterable, Identifiable {
     var c: Color { [.medir: .rosa, .entrenar: .verde, .descanso: .morado, .anotar: .ambar][self]! }
     var fin: Color { [.medir: Color(red: 0.8, green: 0.14, blue: 0.3), .entrenar: Color(red: 0.07, green: 0.56, blue: 0.21), .descanso: Color(red: 0.31, green: 0.3, blue: 0.82), .anotar: Color(red: 0.88, green: 0.54, blue: 0)][self]! }
     var icono: String { [.medir: "corazon", .entrenar: "pesa", .descanso: "luna", .anotar: "mas"][self]! }
+}
+
+/// Muestra todas las pantallas seguidas, en 38 mm, para revisarlas de una vez.
+private struct Pase: View {
+    private static let q: [(String, String?, Int?)] = [("inicio", nil, 7), ("inicio", nil, 14), ("inicio", nil, 19), ("inicio", nil, 22), ("Medir", nil, nil), ("Entrenar", nil, nil), ("Descanso", nil, nil), ("anotar", nil, nil),
+        ("pulso", nil, nil), ("pulso", "midiendo", nil), ("pulso", "listo", nil), ("depie", nil, nil), ("depie", "midiendo", nil), ("depie", "listo", nil), ("reflejos", nil, nil), ("reflejos", "midiendo", nil), ("reflejos", "listo", nil),
+        ("bajada", nil, nil), ("bajada", "midiendo", nil), ("bajada", "listo", nil), ("siesta", nil, nil), ("siesta", "midiendo", nil), ("respirar", nil, nil), ("respirar", "midiendo", nil), ("respirar", "listo", nil)]
+    @State private var i = 0
+
+    var body: some View {
+        let x = Pase.q[i]
+        Demo.fase = x.1
+        Demo.hora = x.2
+        return NavigationView {
+            Group {
+                if let g = Grupo(rawValue: x.0) { GrupoView(x: g).enChico() } else if let f = Funcion(rawValue: x.0) { f.vista.enChico() } else if x.0 == "anotar" { AnotarView().enChico() } else { Inicio() }
+            }
+            .id(i)
+            .overlay(Text("\(i)").font(.system(size: 9)).foregroundColor(.yellow), alignment: .bottomTrailing)
+        }
+        .onReceive(Timer.publish(every: 8, on: .main, in: .common).autoconnect()) { _ in i = (i + 1) % Pase.q.count }
+    }
 }
 
 struct Inicio: View {
@@ -149,7 +172,7 @@ private struct Ahora: View {
                 VStack(spacing: 1) {
                     if let s = sigue {
                         Cifra(v: "\(hechas.count) de 3", t: 30)
-                        Text("Sigue: \(s.nombre.lowercased())").font(.system(size: z(13), weight: .semibold)).foregroundColor(.rosa)
+                        Text("Sigue: \(s.nombre.lowercased())").font(.system(size: z(12), weight: .semibold)).foregroundColor(.rosa).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, z(7))
                     } else { Cifra(v: "\(Int((Historial.deHoy("pulso") ?? 0).rounded()))", d: "Mañana lista", t: 38, c: .verde) }
                 }
                 .padding(z(19))

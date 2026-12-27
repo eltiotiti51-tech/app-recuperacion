@@ -53,27 +53,10 @@ jobs:
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" ds/Build/Products/Debug-watchsimulator/ZenitReloj.app
           lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          foto() { n=$1; shift; lim 15 xcrun simctl terminate "$ID" cl.casanueva.zenit.reloj || true; lim 60 xcrun simctl launch "$ID" cl.casanueva.zenit.reloj -demo "$@"; sleep 9; lim 30 xcrun simctl io "$ID" screenshot --type=png "out/$n.png" || true; }
-          foto inicio -chico -hora 7; foto inicio -chico -hora 7
-          foto noche -chico -hora 22
-          foto siesta-inicio -chico -hora 14
-          foto medir -chico -ver Medir
-          foto anotar -chico -ver anotar
-          foto entrenar -chico -ver gEntrenar
-          foto descanso -chico -ver gDescanso
-          foto pulso -chico -ver pulso
-          foto pulso-midiendo -chico -ver pulso -fase midiendo
-          foto pulso-listo -chico -ver pulso -fase listo
-          foto depie -chico -ver depie -fase listo
-          foto reflejos -chico -ver reflejos -fase midiendo
-          foto reflejos-listo -chico -ver reflejos -fase listo
-          foto bajada -chico -ver bajada -fase listo
-          foto depie-midiendo -chico -ver depie -fase midiendo
-          foto depie-antes -chico -ver depie
-          foto bajada-antes -chico -ver bajada
-          foto siesta -chico -ver siesta
-          foto siesta-midiendo -chico -ver siesta -fase midiendo
-          foto respirar -chico -ver respirar -fase midiendo
+          lim 200 xcrun simctl launch "$ID" cl.casanueva.zenit.reloj -demo -pase || true
+          # 25 pantallas de 8 segundos: se sacan fotos seguidas y sobran.
+          FIN=$(( $(date +%s) + 330 )); n=100
+          while [ "$(date +%s)" -lt $FIN ]; do lim 40 xcrun simctl io "$ID" screenshot --type=png "out/p$n.png" >/dev/null 2>&1 || true; n=$((n + 1)); sleep 2; done
       - name: Dejar las capturas en la rama salida-reloj
         if: always()
         run: |

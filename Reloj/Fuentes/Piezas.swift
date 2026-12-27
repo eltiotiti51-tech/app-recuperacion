@@ -75,7 +75,7 @@ struct Cifra: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(v).font(.system(size: z(t), weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-            if !d.isEmpty { Text(d).font(.system(size: z(14), weight: .medium)).foregroundColor(c).lineLimit(1).minimumScaleFactor(0.6) }
+            if !d.isEmpty { Text(d).font(.system(size: z(13), weight: .medium)).foregroundColor(c).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, z(6)) }
         }
     }
 }
