@@ -4252,7 +4252,7 @@ dependencies = [
 
 [[package]]
 name = "zenit-reloj"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "apple-codesign-quick",
  "idevice",

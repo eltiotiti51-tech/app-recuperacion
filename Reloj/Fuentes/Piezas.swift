@@ -50,7 +50,7 @@ struct Anillo<C: View>: View {
                 }
                 // El texto nunca pisa las rayitas: en un círculo chico se achica y se va el ícono.
                 VStack(spacing: 1) {
-                    if let icono, d > z(108) { Icono(n: icono, lado: 15).foregroundColor(c) }
+                    if let icono, d > z(128) { Icono(n: icono, lado: 15).foregroundColor(c) }
                     centro
                 }
                 .frame(width: max(20, (d - 2 * largo) * 0.8) / min(1, d / z(98)))

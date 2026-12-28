@@ -111,7 +111,7 @@ struct PesasView: View {
                 Icono(n: "pesa", lado: 26).foregroundColor(.verde)
                 Text(p.error ?? "Anota en Hevy. Aquí toca la pantalla al terminar cada serie.").font(.system(size: z(15))).foregroundColor(p.error == nil ? .white : .ambar).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 Button("Empezar") { x.empezar() }.buttonStyle(Boton(c: .verde))
-                Button { x.dura = Pesas.descansos.first { $0 > x.dura } ?? Pesas.descansos[0] } label: { Fila(icono: "alarma", c: .verde, t: "Descanso", d: reloj(Double(x.dura))) }.buttonStyle(.plain)
+                Button { x.dura = Pesas.descansos.first { $0 > x.dura } ?? Pesas.descansos[0] } label: { Fila(icono: "alarma", c: .verde, t: "Pausa", d: reloj(Double(x.dura))) }.buttonStyle(.plain)
                 Text("Úsala en vez de Entreno, no a la vez.").font(.system(size: z(12))).foregroundColor(.gris).multilineTextAlignment(.center)
             }
             .padding(.horizontal, 4)
