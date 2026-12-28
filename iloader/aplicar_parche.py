@@ -19,12 +19,9 @@ def cambiar(ruta, cambios):
 
 
 cambiar(isideload / "src/sideload/sideloader.rs", [
-    # Va al final: pedir memoria extra reescribe la lista de permisos.
-    ("""                    .add_increased_memory_limit(&team, app_id)
-                    .await?;
+    ("""                warn!("Failed to read entitlements from {}", app_id.identifier);
             }
-""", """                    .add_increased_memory_limit(&team, app_id)
-                    .await?;
+""", """                warn!("Failed to read entitlements from {}", app_id.identifier);
             }
 
             if app_id.identifier.starts_with("cl.casanueva.") {
@@ -33,7 +30,7 @@ cambiar(isideload / "src/sideload/sideloader.rs", [
                     .update_app_id(
                         &team,
                         app_id,
-                        Dictionary::from_iter([(
+                        plist::Dictionary::from_iter([(
                             "HK421J6T7P".to_string(),
                             plist::Value::Boolean(true),
                         )]),
@@ -44,23 +41,6 @@ cambiar(isideload / "src/sideload/sideloader.rs", [
                 app_id.features = updated.features;
                 info!("HealthKit solicitado para {}", app_id.identifier);
             }
-"""),
-    ("""        let mut provisioning_profiles: Vec<(String, Profile, Dictionary)> = Vec::new();
-""", """        if main_app_id_str.starts_with("cl.casanueva.") {
-            let profile =
-                ProvisioningProfile::parse(main_provisioning_profile.encoded_profile.as_ref())?;
-            if profile
-                .entitlements()
-                .get("com.apple.developer.healthkit")
-                .and_then(|v| v.as_boolean())
-                != Some(true)
-            {
-                bail!("Apple acepto la solicitud, pero el perfil no trae el permiso de Salud (HealthKit)");
-            }
-            info!("El perfil trae HealthKit");
-        }
-
-        let mut provisioning_profiles: Vec<(String, Profile, Dictionary)> = Vec::new();
 """),
 ])
 
