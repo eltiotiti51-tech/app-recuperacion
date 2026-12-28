@@ -3848,7 +3848,7 @@ dependencies = [
 
 [[package]]
 name = "zenit-reloj"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "apple-codesign-quick",
  "idevice",
@@ -3861,6 +3861,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "uuid",
  "zip",
 ]
 

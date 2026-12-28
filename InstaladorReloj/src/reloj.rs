@@ -5,7 +5,7 @@
 
 use std::{
     path::{Path, PathBuf},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use idevice::{
@@ -89,7 +89,10 @@ pub async fn buscar(p: &UsbmuxdProvider) -> Result<Reloj, Report> {
     let mut dato = async |clave: &str| -> String {
         match timeout(ESPERA, c.get_value(udid.as_str(), clave)).await {
             Ok(Ok(Value::String(s))) => s,
-            _ => "?".into(),
+            otro => {
+                warn!("El iPhone no dio {clave}: {otro:?}");
+                "?".into()
+            }
         }
     };
     let nombre = dato("DeviceName").await;
@@ -129,28 +132,116 @@ pub async fn terminar(p: &UsbmuxdProvider) {
     cerrar_puerto(p, PUERTO).await;
 }
 
+/// Pide permiso al reloj hasta que responde. El puente por el iPhone se corta a
+/// menudo mientras la pregunta está en pantalla, así que se reconecta solo.
+pub async fn emparejar(
+    mut abrir: impl AsyncFnMut() -> Result<Idevice, Report>,
+    mut host: String,
+    buid: &str,
+    tiempo: Duration,
+    pausa: Duration,
+) -> Result<(LockdownClient, PairingFile), Report> {
+    let fin = Instant::now() + tiempo;
+    let mut conexion: Option<LockdownClient> = None;
+    let (mut pregunto, mut bloqueado, mut otro_nombre) = (false, false, false);
+    let mut cortes = 0;
+    let mut ultimo = String::from("sin respuesta");
+    while Instant::now() < fin {
+        let mut reloj = match conexion.take() {
+            Some(c) => c,
+            None => match abrir().await {
+                Ok(c) => LockdownClient::new(c),
+                Err(e) => {
+                    warn!("No se abrió el puente: {e}");
+                    ultimo = e.to_string();
+                    cortes += 1;
+                    if cortes == 1 {
+                        println!("   Se cortó la conexión con el reloj. Sigo intentando…");
+                    }
+                    sleep(pausa).await;
+                    continue;
+                }
+            },
+        };
+        match timeout(ESPERA, reloj.pair_once(host.clone(), buid, Some("Zenit"))).await {
+            Ok(Ok(pareja)) => {
+                println!("   El reloj confía en este computador.");
+                return Ok((reloj, pareja));
+            }
+            Ok(Err(IdeviceError::PairingDialogResponsePending)) => {
+                if !pregunto {
+                    println!("   >>> EL RELOJ ESTÁ PREGUNTANDO AHORA. Toca Confiar en su pantalla. <<<");
+                }
+                pregunto = true;
+                conexion = Some(reloj);
+            }
+            Ok(Err(IdeviceError::PasswordProtected)) => {
+                if !bloqueado {
+                    println!("   El reloj está bloqueado. Escribe su código, te espero…");
+                }
+                bloqueado = true;
+                conexion = Some(reloj);
+            }
+            Ok(Err(IdeviceError::UserDeniedPairing)) => {
+                info!("El reloj respondió No confiar (preguntó: {pregunto}, otro nombre: {otro_nombre})");
+                if pregunto {
+                    bail!("El reloj respondió No confiar. Prueba de nuevo y toca Confiar.");
+                }
+                if otro_nombre {
+                    bail!("El reloj rechaza la conexión sin preguntar, también como computador nuevo.");
+                }
+                println!("   El reloj rechazó sin preguntar. Me presento como un computador nuevo…");
+                otro_nombre = true;
+                host = uuid::Uuid::new_v4().to_string().to_uppercase();
+            }
+            Ok(Err(IdeviceError::Socket(e))) => {
+                warn!("Corte: {e}");
+                ultimo = format!("se cortó la conexión ({e})");
+                cortes += 1;
+                if cortes == 1 {
+                    println!("   Se cortó la conexión con el reloj. Sigo intentando…");
+                }
+            }
+            Ok(Err(e)) => bail!("El reloj no aceptó la conexión: {e:?}"),
+            Err(_) => {
+                warn!("Sin respuesta al pedir permiso");
+                cortes += 1;
+            }
+        }
+        sleep(pausa).await;
+    }
+    if pregunto {
+        bail!("El reloj preguntó, pero nadie tocó Confiar a tiempo.");
+    }
+    if bloqueado {
+        bail!("El reloj siguió bloqueado. Póntelo, escribe su código y prueba de nuevo.");
+    }
+    bail!("El reloj no alcanzó a responder. Cortes: {cortes}. Último: {ultimo}")
+}
+
 /// Abre la sesión segura con el reloj. La primera vez el reloj pregunta si confía.
 pub async fn enlazar(p: &UsbmuxdProvider) -> Result<Enlace, Report> {
     let del_iphone = limite("Permiso del iPhone", ESPERA, p.get_pairing_file()).await?;
-    let mut lockdown = LockdownClient::new(abrir_puerto(p, PUERTO, LOCKDOWN).await?);
-    let pareja = match timeout(
-        Duration::from_secs(150),
-        lockdown.pair(del_iphone.host_id.clone(), del_iphone.system_buid.clone(), Some("Zenit")),
+    let (mut lockdown, pareja) = emparejar(
+        async || abrir_puerto(p, PUERTO, LOCKDOWN).await,
+        del_iphone.host_id.clone(),
+        &del_iphone.system_buid,
+        Duration::from_secs(240),
+        Duration::from_secs(2),
     )
-    .await
-    {
-        Ok(Ok(x)) => x,
-        Ok(Err(IdeviceError::PasswordProtected)) => {
-            bail!("El reloj está bloqueado. Póntelo, escribe su código y prueba de nuevo.")
+    .await?;
+    for intento in 1.. {
+        match limite("Sesión con el reloj", ESPERA, lockdown.start_session(&pareja)).await {
+            Ok(legado) => return Ok(Enlace { lockdown, pareja, legado }),
+            Err(e) if intento < 5 => {
+                warn!("{e} (intento {intento})");
+                sleep(Duration::from_secs(2)).await;
+                lockdown = LockdownClient::new(abrir_puerto(p, PUERTO, LOCKDOWN).await?);
+            }
+            Err(e) => return Err(e),
         }
-        Ok(Err(IdeviceError::UserDeniedPairing)) => {
-            bail!("En el reloj se eligió No confiar. Prueba de nuevo y toca Confiar.")
-        }
-        Ok(Err(e)) => bail!("El reloj no aceptó la conexión: {e:?}"),
-        Err(_) => bail!("El reloj no contestó en dos minutos y medio. Mira su pantalla: tiene que decir Confiar."),
-    };
-    let legado = limite("Sesión con el reloj", ESPERA, lockdown.start_session(&pareja)).await?;
-    Ok(Enlace { lockdown, pareja, legado })
+    }
+    unreachable!()
 }
 
 impl Enlace {

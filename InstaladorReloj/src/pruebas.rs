@@ -125,3 +125,77 @@ async fn firma_y_transmite() {
 fn suma_de_control() {
     assert_eq!(reloj::crc(b"123456789"), 0xcbf4_3926);
 }
+
+/// Un reloj de mentira para el permiso: cada conexión contesta su lista y luego se corta.
+async fn permiso(guion: &[&[&str]]) -> (Result<(), String>, Vec<String>) {
+    let hosts = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+    let mut conexiones = guion.iter().map(|x| x.iter().map(|s| s.to_string()).collect::<Vec<_>>()).collect::<Vec<_>>().into_iter();
+    let r = reloj::emparejar(
+        async || {
+            let respuestas = conexiones.next().ok_or_else(|| rootcause::report!("sin puente"))?;
+            let (a, mut b) = tokio::io::duplex(1 << 16);
+            let hosts = hosts.clone();
+            tokio::spawn(async move {
+                for x in respuestas {
+                    loop {
+                        let mut l = [0; 4];
+                        if b.read_exact(&mut l).await.is_err() {
+                            return;
+                        }
+                        let mut p = vec![0; u32::from_be_bytes(l) as usize];
+                        b.read_exact(&mut p).await.unwrap();
+                        let q: Dictionary = plist::from_bytes(&p).unwrap();
+                        let mut d = Dictionary::new();
+                        match q.get("Key").and_then(Value::as_string) {
+                            Some("DevicePublicKey") => d.insert("Value".into(), Value::Data(include_bytes!("clave_publica_de_prueba.pem").to_vec())),
+                            Some(_) => d.insert("Value".into(), "00:11:22:33:44:55".into()),
+                            None => {
+                                let h = q["PairRecord"].as_dictionary().unwrap()["HostID"].as_string().unwrap().to_string();
+                                hosts.lock().unwrap().push(h);
+                                if x == "corte" {
+                                    return;
+                                }
+                                if x != "bien" {
+                                    d.insert("Error".into(), x.as_str().into());
+                                }
+                                d.insert("Request".into(), "Pair".into());
+                                responder(&mut b, d).await;
+                                break;
+                            }
+                        };
+                        responder(&mut b, d).await;
+                    }
+                }
+            });
+            Ok(Idevice::new(Box::new(a), "prueba"))
+        },
+        "COMPUTADOR".into(),
+        "BUID",
+        std::time::Duration::from_secs(4),
+        std::time::Duration::from_millis(5),
+    )
+    .await;
+    let h = hosts.lock().unwrap().clone();
+    (r.map(|_| ()).map_err(|e| e.to_string()), h)
+}
+
+#[tokio::test]
+async fn pide_permiso() {
+    let (r, h) = permiso(&[&["PasswordProtected", "corte"], &["PairingDialogResponsePending", "corte"], &["bien"]]).await;
+    r.unwrap();
+    assert!(h.len() == 5 && h.iter().all(|x| x == "COMPUTADOR"));
+
+    // Rechazo guardado de antes: se presenta una sola vez con otro nombre.
+    let (r, h) = permiso(&[&["UserDeniedPairing"], &["PairingDialogResponsePending", "bien"]]).await;
+    r.unwrap();
+    assert!(h[0] == "COMPUTADOR" && h[1] != h[0] && h[1] == h[2]);
+    let (r, h) = permiso(&[&["UserDeniedPairing"], &["UserDeniedPairing"]]).await;
+    assert!(r.unwrap_err().contains("sin preguntar") && h.len() == 2);
+
+    // Si la persona toca No confiar, no se insiste.
+    let (r, h) = permiso(&[&["PairingDialogResponsePending", "UserDeniedPairing"]]).await;
+    assert!(r.unwrap_err().contains("No confiar") && h.len() == 2);
+
+    let (r, _) = permiso(&[&["corte"]]).await;
+    assert!(r.unwrap_err().contains("Cortes"));
+}

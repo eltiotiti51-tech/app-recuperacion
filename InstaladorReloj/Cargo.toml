@@ -1,6 +1,6 @@
 [package]
 name = "zenit-reloj"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 publish = false
 
@@ -17,3 +17,4 @@ tracing-subscriber = "0.3"
 serde = "1"
 rpassword = "7"
 zip = { version = "9.9", default-features = false, features = ["deflate"] }
+uuid = { version = "1", features = ["v4"] }
