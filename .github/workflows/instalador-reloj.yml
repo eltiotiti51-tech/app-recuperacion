@@ -1,0 +1,67 @@
+name: Instalador del reloj
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['InstaladorReloj/**', '.github/workflows/instalador-reloj.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: instalador-reloj
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar la app del reloj, sin firma
+        run: |
+          X=$(ls -d /Applications/Xcode_26.3*.app 2>/dev/null | head -1); [ -n "$X" ] && sudo xcode-select -s "$X"
+          curl -sfL -o xg.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q xg.zip -d xg
+          (cd Reloj && ../xg/xcodegen/bin/xcodegen generate)
+          set -o pipefail
+          xcodebuild build -project Reloj/ZenitReloj.xcodeproj -scheme ZenitReloj -configuration Release -destination 'generic/platform=watchOS' -derivedDataPath dw \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | grep -E "error:|^\*\*"
+          cd dw/Build/Products/Release-watchos
+          lipo -archs ZenitReloj.app/ZenitReloj | tee /dev/stderr | grep -q armv7k
+          find ZenitReloj.app -type f | sort
+          zip -qr "$GITHUB_WORKSPACE/reloj.zip" ZenitReloj.app
+      - uses: actions/upload-artifact@v4
+        with: { name: app-del-reloj, path: reloj.zip, retention-days: 7 }
+
+  windows:
+    needs: app
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app-del-reloj, path: InstaladorReloj }
+      - name: Probar la firma con la app de verdad
+        working-directory: InstaladorReloj
+        run: |
+          export PYTHONUTF8=1 ZENIT_RELOJ_ZIP="$(cygpath -m "$PWD/reloj.zip")" ZENIT_PRUEBA="$(cygpath -m "$PWD/target/p")" ZENIT_COPIA="$(cygpath -m "$PWD/target/c")"
+          mkdir -p target/p target/c
+          python prueba.py crear target/p
+          cargo test --release --locked
+          ls -la target/c
+          python prueba.py revisar target/c/ZenitReloj
+      - name: Compilar
+        working-directory: InstaladorReloj
+        run: |
+          export ZENIT_RELOJ_ZIP="$(cygpath -m "$PWD/reloj.zip")" RUSTFLAGS="-C target-feature=+crt-static"
+          cargo build --release --locked
+          mkdir listo && cp target/release/zenit-reloj.exe listo/Zenit-Reloj.exe
+          printf '3\n' | listo/Zenit-Reloj.exe
+          rm -f listo/registro-zenit-reloj.txt
+          sha256sum listo/*
+      - uses: actions/upload-artifact@v4
+        with: { name: Zenit-Reloj, path: InstaladorReloj/listo/, retention-days: 60 }

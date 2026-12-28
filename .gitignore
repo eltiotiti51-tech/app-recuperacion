@@ -8,3 +8,4 @@ exportar*
 .build/
 Widgets/Info.plist
 Reloj/Info.plist
+target/
