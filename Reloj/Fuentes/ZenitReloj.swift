@@ -86,10 +86,10 @@ enum Grupo: String, CaseIterable, Identifiable {
 
 /// Muestra todas las pantallas seguidas, en 38 mm, para revisarlas de una vez.
 private struct Pase: View {
-    private static let q: [(String, String?, Int?)] = [("inicio", nil, 7), ("inicio", "sinsueno", 8), ("inicio", nil, 15), ("inicio", nil, 22), ("menu", nil, nil), ("Medir", nil, nil), ("Entrenar", nil, nil), ("Descanso", nil, nil), ("anotar", nil, nil),
+    private static let q: [(String, String?, Int?)] = [("pesas", "descanso", nil), ("anotar", nil, nil), ("pulso", "listo", 5), ("pesas", nil, nil), ("pesas", "midiendo", nil), ("inicio", "sinsueno", 8), ("inicio", nil, 7), ("inicio", nil, 15), ("inicio", nil, 22), ("menu", nil, nil), ("Medir", nil, nil), ("Entrenar", nil, nil), ("Descanso", nil, nil),
         ("pulso", nil, nil), ("pulso", "midiendo", nil), ("pulso", "listo", 6), ("pulso", "listo", nil), ("depie", nil, nil), ("depie", "midiendo", nil), ("depie", "listo", nil), ("reflejos", nil, nil), ("reflejos", "midiendo", nil), ("reflejos", "listo", nil),
         ("bajada", nil, nil), ("bajada", "midiendo", nil), ("bajada", "listo", nil), ("siesta", nil, nil), ("siesta", "midiendo", nil), ("respirar", nil, nil), ("respirar", "midiendo", nil), ("respirar", "listo", nil),
-        ("pesas", nil, nil), ("pesas", "midiendo", nil), ("pesas", "descanso", nil), ("pesas", "listo", nil)]
+        ("pesas", "listo", nil)]
     @State private var i = 0
 
     var body: some View {

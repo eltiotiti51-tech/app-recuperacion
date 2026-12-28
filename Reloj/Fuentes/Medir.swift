@@ -66,17 +66,17 @@ struct DePieView: View {
         Group {
             if let r = listo {
                 VStack(spacing: 6) {
-                    Anillo(f: min(1, (r.1 - r.0) / 40), c: .rosa) { Cifra(v: String(format: "%+d", Int((r.1 - r.0).rounded())), d: "al pararte", t: 38) }
+                    Anillo(f: min(1, (r.1 - r.0) / 40), c: .celeste) { Cifra(v: String(format: "%+d", Int((r.1 - r.0).rounded())), d: "al pararte", t: 38) }
                     Par(a: ("Acostado", "\(Int(r.0.rounded()))"), b: ("De pie", "\(Int(r.1.rounded()))"))
                 }
             } else if let i = inicio {
                 let s = Demo.fase == nil ? ahora.timeIntervalSince(i) : 120, parado = s >= mitad
                 VStack(spacing: 4) {
-                    Anillo(f: s / (2 * mitad), c: .rosa) { Cifra(v: (Demo.pulso ?? p.pulso).map(String.init) ?? "--", d: reloj((parado ? 2 : 1) * mitad - s), t: 38) }
+                    Anillo(f: s / (2 * mitad), c: .celeste) { Cifra(v: (Demo.pulso ?? p.pulso).map(String.init) ?? "--", d: reloj((parado ? 2 : 1) * mitad - s), t: 38) }
                     Text(parado ? "Quédate de pie" : "Quédate acostado").font(.system(size: z(16), weight: .semibold))
                 }
             } else {
-                Antes(icono: "pie", c: .rosa, texto: "Acuéstate. Cuando vibre, párate y quédate quieto. Son 3 minutos. Si te mareas, siéntate.", error: falla ?? p.error) { p.empezar(); avisado = false; inicio = Date(); vibrar(.start) }
+                Antes(icono: "pie", c: .celeste, texto: "Acuéstate. Cuando vibre, párate y quédate quieto. Son 3 minutos. Si te mareas, siéntate.", error: falla ?? p.error) { p.empezar(); avisado = false; inicio = Date(); vibrar(.start) }
             }
         }
         .navigationTitle("De pie")

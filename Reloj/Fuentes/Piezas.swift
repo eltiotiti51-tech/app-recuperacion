@@ -48,12 +48,13 @@ struct Anillo<C: View>: View {
                         q.stroke(p, with: .color(Double(i) / 60 < f ? c : Color(white: 0.22)), style: StrokeStyle(lineWidth: max(2, d * 0.026), lineCap: .round))
                     }
                 }
-                // El texto nunca pisa las rayitas.
+                // El texto nunca pisa las rayitas: en un círculo chico se achica y se va el ícono.
                 VStack(spacing: 1) {
-                    if let icono { Icono(n: icono, lado: 15).foregroundColor(c) }
+                    if let icono, d > z(108) { Icono(n: icono, lado: 15).foregroundColor(c) }
                     centro
                 }
-                .frame(width: max(20, (d - 2 * largo) * 0.8))
+                .frame(width: max(20, (d - 2 * largo) * 0.8) / min(1, d / z(98)))
+                .scaleEffect(min(1, d / z(98)))
             }
             .frame(width: d, height: d).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
