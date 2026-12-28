@@ -3,11 +3,11 @@ import HealthKit
 
 /// Lo que se puede anotar desde el reloj.
 enum Anotable: String, CaseIterable {
-    case tragos, tazas
-    var tipo: HKQuantityType { HKQuantityType.quantityType(forIdentifier: self == .tragos ? .numberOfAlcoholicBeverages : .dietaryCaffeine)! }
-    var unidad: HKUnit { self == .tragos ? .count() : .gramUnit(with: .milli) }
+    case tazas, agua, tragos
+    var tipo: HKQuantityType { HKQuantityType.quantityType(forIdentifier: self == .tragos ? .numberOfAlcoholicBeverages : self == .agua ? .dietaryWater : .dietaryCaffeine)! }
+    var unidad: HKUnit { self == .tragos ? .count() : self == .agua ? .literUnit(with: .milli) : .gramUnit(with: .milli) }
     /// Una taza de 250 ml tiene cerca de 107 mg de cafeína.
-    var porUno: Double { self == .tragos ? 1 : 107 }
+    var porUno: Double { self == .tragos ? 1 : self == .agua ? 250 : 107 }
 }
 
 /// Guarda en Salud; el iPhone lo recibe solo y Zenit lo lee ahí.
@@ -15,15 +15,20 @@ final class Salud {
     static let una = Salud()
     let almacen = HKHealthStore()
     static let pulso = HKQuantityType.quantityType(forIdentifier: .heartRate)!
+    static let energia = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned)!
+    private static let reposo = HKQuantityType.quantityType(forIdentifier: .restingHeartRate)!
+    private static let variabilidad = HKQuantityType.quantityType(forIdentifier: .heartRateVariabilitySDNN)!
+    private static let sueno = HKObjectType.categoryType(forIdentifier: .sleepAnalysis)!
     static let porMinuto = HKUnit.count().unitDivided(by: .minute())
     /// Con esta marca Zenit distingue la medición del pulso de todo el día.
     static let marca = "ZenitMedicion"
 
     func pedir() async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
-        let q: Set<HKSampleType> = [Salud.pulso, Anotable.tragos.tipo, Anotable.tazas.tipo, HKObjectType.workoutType()]
+        let q = Set<HKSampleType>([Salud.pulso, Salud.energia, HKObjectType.workoutType()] + Anotable.allCases.map(\.tipo))
+        let leer = Set<HKObjectType>(q).union([Salud.reposo, Salud.variabilidad, Salud.sueno])
         return await withCheckedContinuation { c in
-            almacen.requestAuthorization(toShare: q, read: q) { ok, _ in c.resume(returning: ok) }
+            almacen.requestAuthorization(toShare: q, read: leer) { ok, _ in c.resume(returning: ok) }
         }
     }
 
@@ -56,11 +61,37 @@ final class Salud {
         return await guardar(HKQuantitySample(type: x.tipo, quantity: HKQuantity(unit: x.unidad, doubleValue: x.porUno), start: ahora, end: ahora))
     }
 
-    /// Borra lo último que se anotó hoy, sea trago o café.
+    /// Borra lo último que se anotó hoy, sea lo que sea.
     func deshacer() async -> Bool {
-        let q = await deHoy(.tragos) + (await deHoy(.tazas))
+        var q: [HKQuantitySample] = []
+        for x in Anotable.allCases { q += await deHoy(x) }
         guard let m = q.max(by: { $0.startDate < $1.startDate }) else { return false }
         return await borrar(m)
+    }
+
+    /// Lo que hay en Salud de esta mañana, sin estimar nada.
+    func manana() async -> Manana {
+        let hoy = Calendar.current.startOfDay(for: Date()), desde = hoy.addingTimeInterval(-6 * 3600)
+        var m = Manana()
+        let noche: [HKCategorySample] = await muestras(Salud.sueno, desde)
+        // 1 es dormido; desde 3 son las fases que agregó watchOS 9.
+        let tramos = noche.filter { $0.value == 1 || $0.value >= 3 }.map { ($0.startDate, $0.endDate) }.sorted { $0.0 < $1.0 }
+        var total = 0.0, hasta = Date.distantPast
+        for (a, b) in tramos where b > hasta { total += b.timeIntervalSince(max(a, hasta)); hasta = b }
+        if total > 3600 { m.sueno = Int(total / 60) }
+        let v: [HKQuantitySample] = await muestras(Salud.variabilidad, hoy)
+        m.hrv = v.last.map { Int($0.quantity.doubleValue(for: .secondUnit(with: .milli)).rounded()) }
+        let r: [HKQuantitySample] = await muestras(Salud.reposo, hoy)
+        m.pulso = Historial.deHoy("pulso").map { Int($0.rounded()) } ?? r.last.map { Int($0.quantity.doubleValue(for: Salud.porMinuto).rounded()) }
+        return m
+    }
+
+    private func muestras<T: HKSample>(_ t: HKSampleType, _ desde: Date) async -> [T] {
+        await withCheckedContinuation { c in
+            almacen.execute(HKSampleQuery(sampleType: t, predicate: HKQuery.predicateForSamples(withStart: desde, end: nil), limit: HKObjectQueryNoLimit, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]) { _, q, _ in
+                c.resume(returning: (q as? [T]) ?? [])
+            })
+        }
     }
 
     /// Lo último que midió el reloj en estos segundos, con cualquier aplicación.
@@ -86,3 +117,6 @@ final class Salud {
         await withCheckedContinuation { c in almacen.delete(m) { ok, _ in c.resume(returning: ok) } }
     }
 }
+
+/// Sueño en minutos, HRV en ms y pulso en reposo.
+struct Manana: Equatable { var sueno: Int?, hrv: Int?, pulso: Int? }

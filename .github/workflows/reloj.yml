@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Generar el proyecto
@@ -44,7 +44,7 @@ jobs:
           path: Reloj
           retention-days: 60
       - name: Capturas en el simulador
-        timeout-minutes: 18
+        timeout-minutes: 22
         continue-on-error: true
         run: |
           set -o pipefail
@@ -54,8 +54,8 @@ jobs:
           xcrun simctl install "$ID" ds/Build/Products/Debug-watchsimulator/ZenitReloj.app
           lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           lim 200 xcrun simctl launch "$ID" cl.casanueva.zenit.reloj -demo -pase || true
-          # 25 pantallas de 8 segundos: se sacan fotos seguidas y sobran.
-          FIN=$(( $(date +%s) + 60 )); n=100
+          # 31 pantallas de 6 segundos: se sacan fotos seguidas y sobran.
+          FIN=$(( $(date +%s) + 230 )); n=100
           while [ "$(date +%s)" -lt $FIN ]; do lim 40 xcrun simctl io "$ID" screenshot --type=png "out/p$n.png" >/dev/null 2>&1 || true; n=$((n + 1)); sleep 2; done
       - name: Dejar las capturas en la rama salida-reloj
         if: always()

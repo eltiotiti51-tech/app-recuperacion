@@ -58,4 +58,5 @@ extension Siesta: WKExtendedRuntimeSessionDelegate {
 
 final class Delegado: NSObject, WKApplicationDelegate {
     func handle(_ s: WKExtendedRuntimeSession) { Task { @MainActor in Siesta.una.retomar(s) } }
+    func handleActiveWorkoutRecovery() { Task { @MainActor in Pesas.una.retomar() } }
 }

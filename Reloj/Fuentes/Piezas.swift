@@ -18,6 +18,9 @@ extension Color {
     static let morado = Color(red: 0.557, green: 0.545, blue: 1)
     static let ambar = Color(red: 1, green: 0.702, blue: 0.251)
     static let cafe = Color(red: 1, green: 0.541, blue: 0.239)
+    static let amarillo = Color(red: 1, green: 0.84, blue: 0.04)
+    static let celeste = Color(red: 0.25, green: 0.78, blue: 0.88)
+    static let azul = Color(red: 0.25, green: 0.61, blue: 1)
     static let gris = Color(white: 0.62)
     static let tarjeta = Color(white: 0.115)
 }
@@ -27,45 +30,63 @@ struct Icono: View {
     var body: some View { Image(n).resizable().renderingMode(.template).scaledToFit().frame(width: z(lado), height: z(lado)) }
 }
 
-/// Anillo grueso, como los de Actividad.
+/// El círculo de rayitas de Zenit: sesenta marcas que se van encendiendo.
 struct Anillo<C: View>: View {
-    var f: Double, c: Color, grueso: CGFloat = 13
+    var f: Double, c: Color, icono: String?
     @ViewBuilder var centro: C
     var body: some View {
-        let ancho = z(grueso)
-        return cuerpo(ancho)
-    }
-
-    private func cuerpo(_ ancho: CGFloat) -> some View {
         GeometryReader { g in
-            let d = min(g.size.width, g.size.height)
+            let d = min(g.size.width, g.size.height), largo = d * 0.095
             ZStack {
-                Circle().stroke(c.opacity(0.2), lineWidth: ancho)
-                Circle().trim(from: 0, to: min(1, max(0.001, f))).stroke(c, style: StrokeStyle(lineWidth: ancho, lineCap: .round)).rotationEffect(.degrees(-90))
-                // El texto nunca pisa el anillo.
-                centro.frame(width: max(20, (d - ancho) * 0.76))
+                Canvas { q, s in
+                    let r = d / 2 - 2, m = CGPoint(x: s.width / 2, y: s.height / 2)
+                    for i in 0..<60 {
+                        let a = Double(i) / 60 * 2 * .pi - .pi / 2
+                        var p = Path()
+                        p.move(to: CGPoint(x: m.x + cos(a) * (r - largo), y: m.y + sin(a) * (r - largo)))
+                        p.addLine(to: CGPoint(x: m.x + cos(a) * r, y: m.y + sin(a) * r))
+                        q.stroke(p, with: .color(Double(i) / 60 < f ? c : Color(white: 0.22)), style: StrokeStyle(lineWidth: max(2, d * 0.026), lineCap: .round))
+                    }
+                }
+                // El texto nunca pisa las rayitas.
+                VStack(spacing: 1) {
+                    if let icono { Icono(n: icono, lado: 15).foregroundColor(c) }
+                    centro
+                }
+                .frame(width: max(20, (d - 2 * largo) * 0.8))
             }
             .frame(width: d, height: d).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(ancho / 2)
     }
 }
 
-/// Sesenta marcas que se van encendiendo.
-struct Marcas: View {
-    var f: Double, c: Color
+extension View {
+    func tarjeta(_ radio: CGFloat = 14) -> some View { background(Color.tarjeta, in: RoundedRectangle(cornerRadius: z(radio), style: .continuous)) }
+}
+
+/// Una línea de menú: ícono de color, nombre y el último dato.
+struct Fila: View {
+    var icono: String, c: Color, t: String, d = "", activa = true
     var body: some View {
-        Canvas { g, s in
-            let r = min(s.width, s.height) / 2 - 2, m = CGPoint(x: s.width / 2, y: s.height / 2)
-            for i in 0..<60 {
-                let a = Double(i) / 60 * 2 * .pi - .pi / 2
-                var p = Path()
-                p.move(to: CGPoint(x: m.x + cos(a) * (r - 13), y: m.y + sin(a) * (r - 13)))
-                p.addLine(to: CGPoint(x: m.x + cos(a) * r, y: m.y + sin(a) * r))
-                g.stroke(p, with: .color(c.opacity(Double(i) / 60 < f ? 1 : 0.2)), style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
-            }
+        HStack(spacing: z(8)) {
+            Icono(n: icono, lado: 19).foregroundColor(activa ? c : .gris).frame(width: z(24))
+            Text(t).font(.system(size: z(16), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 2)
+            if !d.isEmpty { Text(d).font(.system(size: z(activa ? 14 : 12), weight: .medium)).monospacedDigit().foregroundColor(.gris).lineLimit(1) }
         }
-        .animation(.linear(duration: 0.5), value: f)
+        .padding(.horizontal, z(9)).frame(height: z(38)).tarjeta().opacity(activa ? 1 : 0.5).contentShape(Rectangle())
+    }
+}
+
+/// Un dato chico en su tarjeta.
+struct Dato: View {
+    var v: String, d: String, c: Color = .gris
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(v).font(.system(size: z(18), weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(d).font(.system(size: z(12), weight: .medium)).foregroundColor(c).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, z(9)).padding(.vertical, z(4)).frame(maxWidth: .infinity, alignment: .leading).tarjeta(12)
     }
 }
 
@@ -117,18 +138,33 @@ struct Antes: View {
 }
 
 /// Cómo quedó contra lo propio.
-struct Contra {
-    var texto: String, c: Color
+struct Contra: View {
+    private var texto: String, c: Color, habitual: Double?, unidad: String
     /// `mejorBajo`: si conviene que el número sea más bajo.
     init(_ id: String, _ v: Double, unidad: String, mejorBajo: Bool, margen: Double) {
-        guard let h = Historial.habitual(id) else {
+        self.unidad = unidad
+        let h = Demo.fase == nil ? Historial.habitual(id) : Demo.habitual
+        habitual = h
+        guard let h else {
             let n = Historial.faltan(id)
-            (texto, c) = (n > 1 ? "Faltan \(n) días para comparar" : "Falta 1 día para comparar", .gris)
+            (texto, c) = (n > 1 ? "Comparas en \(n) días" : "Comparas mañana", .gris)
             return
         }
         let d = v - h
-        if abs(d) < margen { (texto, c) = ("Como siempre", .verde); return }
+        if abs(d) < margen { (texto, c) = ("Dentro de lo habitual", .verde); return }
         (texto, c) = ("\(Int(abs(d).rounded())) \(unidad) \(d < 0 ? "bajo" : "sobre") lo tuyo", (d < 0) == mejorBajo ? .verde : .ambar)
+    }
+
+    var body: some View {
+        if let h = habitual {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack { Text("Tu normal"); Spacer(); Text("\(Int(h.rounded()))").monospacedDigit() }.font(.system(size: z(14), weight: .semibold))
+                Text(texto).font(.system(size: z(13), weight: .medium)).foregroundColor(c).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, z(10)).padding(.vertical, z(4)).tarjeta(12)
+        } else {
+            Text(texto).font(.system(size: z(13), weight: .medium)).foregroundColor(c).lineLimit(1).minimumScaleFactor(0.7)
+        }
     }
 }
 

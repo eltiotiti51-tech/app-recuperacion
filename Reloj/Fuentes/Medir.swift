@@ -19,10 +19,7 @@ struct PulsoView: View {
             if let v = listo { resultado(v) }
             else if let i = inicio {
                 let q = Demo.quedan ?? max(0, dura - ahora.timeIntervalSince(i))
-                ZStack {
-                    Marcas(f: 1 - q / dura, c: .rosa)
-                    Cifra(v: (Demo.pulso ?? p.pulso).map(String.init) ?? "--", d: reloj(q), t: 46)
-                }
+                Anillo(f: 1 - q / dura, c: .rosa, icono: "corazon") { Cifra(v: (Demo.pulso ?? p.pulso).map(String.init) ?? "--", d: reloj(q), t: 46) }
             } else {
                 Antes(icono: "corazon", c: .rosa, texto: "Acostado o sentado, sin hablar. Dura 2 minutos.", error: falla ?? p.error) { p.empezar(); inicio = Date(); vibrar(.start) }
             }
@@ -35,7 +32,7 @@ struct PulsoView: View {
 
     private func resultado(_ v: Double) -> some View {
         let x = Contra("pulso", v, unidad: "lpm", mejorBajo: true, margen: 2)
-        return VStack(spacing: 8) { Anillo(f: 1, c: .rosa) { Cifra(v: "\(Int(v.rounded()))", d: "lpm") }; Text(x.texto).font(.system(size: z(14), weight: .medium)).foregroundColor(x.c).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+        return VStack(spacing: 5) { Anillo(f: 1, c: .rosa, icono: "corazon") { Cifra(v: "\(Int(v.rounded()))", d: "lpm", t: 50) }; x }
     }
 
     private func avanzar() {
@@ -69,7 +66,7 @@ struct DePieView: View {
         Group {
             if let r = listo {
                 VStack(spacing: 6) {
-                    Anillo(f: min(1, (r.1 - r.0) / 40), c: .rosa, grueso: 11) { Cifra(v: String(format: "%+d", Int((r.1 - r.0).rounded())), d: "al pararte", t: 38) }
+                    Anillo(f: min(1, (r.1 - r.0) / 40), c: .rosa) { Cifra(v: String(format: "%+d", Int((r.1 - r.0).rounded())), d: "al pararte", t: 38) }
                     Par(a: ("Acostado", "\(Int(r.0.rounded()))"), b: ("De pie", "\(Int(r.1.rounded()))"))
                 }
             } else if let i = inicio {
@@ -125,11 +122,11 @@ struct ReflejosView: View {
         Group {
             switch fase {
             case .antes:
-                Antes(icono: "rayo", c: .rosa, texto: "Toca apenas la pantalla se ponga rosada. Dura 3 minutos.", error: nil) { partir() }
+                Antes(icono: "rayo", c: .amarillo, texto: "Toca apenas la pantalla se ponga amarilla. Dura 3 minutos.", error: nil) { partir() }
             case .listo: resultado
             default:
                 ZStack {
-                    Circle().fill(fase == .toca ? Color.rosa : Color.tarjeta)
+                    Circle().fill(fase == .toca ? Color.amarillo : Color.tarjeta)
                     switch fase {
                     case .toca: Text("¡Toca!").font(.system(size: z(34), weight: .bold)).foregroundColor(.black)
                     case .muestra: Cifra(v: ultimo > 0 ? "\(ultimo)" : "Antes", d: ultimo > 0 ? "ms" : "de tiempo", t: 34)
@@ -154,8 +151,8 @@ struct ReflejosView: View {
     @ViewBuilder private var resultado: some View {
         let v = Historial.mediana(tiempos), n = tiempos.filter { $0 > corte }.count, x = Contra("reflejos", v, unidad: "ms", mejorBajo: true, margen: 12)
         VStack(spacing: 5) {
-            Anillo(f: (600 - v) / 450, c: .rosa) { Cifra(v: "\(Int(v.rounded()))", d: "ms", t: 40) }
-            Text(x.texto).font(.system(size: z(14), weight: .medium)).foregroundColor(x.c).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Anillo(f: (600 - v) / 450, c: .amarillo) { Cifra(v: "\(Int(v.rounded()))", d: "ms", t: 40) }
+            x
             Text(n == 1 ? "1 distracción" : "\(n) distracciones").font(.system(size: z(13))).foregroundColor(.gris)
         }
     }
@@ -227,7 +224,7 @@ struct BajadaView: View {
         Group {
             if let r = listo {
                 VStack(spacing: 6) {
-                    Anillo(f: min(1, (r.0 - r.1) / 60), c: .verde, grueso: 11) { Cifra(v: "−\(Int((r.0 - r.1).rounded()))", d: "en 1 minuto", t: 38) }
+                    Anillo(f: min(1, (r.0 - r.1) / 60), c: .verde) { Cifra(v: "−\(Int((r.0 - r.1).rounded()))", d: "en 1 minuto", t: 38) }
                     Par(a: ("Al parar", "\(Int(r.0.rounded()))"), b: ("Después", "\(Int(r.1.rounded()))"))
                 }
             } else if let i = inicio {
@@ -274,7 +271,7 @@ struct BajadaView: View {
 
 // MARK: Respiración guiada
 
-struct RespirarView: View {
+struct CalmaView: View {
     @StateObject private var p = Pulsometro()
     @State private var inicio: Date?
     @State private var ahora = Date()
@@ -286,7 +283,7 @@ struct RespirarView: View {
         Group {
             if let r = listo {
                 VStack(spacing: 8) {
-                    Anillo(f: 1, c: .morado) { Cifra(v: "\(r.1)", d: "lpm") }
+                    Anillo(f: 1, c: .morado, icono: "viento") { Cifra(v: "\(r.1)", d: "lpm", t: 50) }
                     Text(r.1 < r.0 ? "\(r.0 - r.1) menos que al partir" : "Igual que al partir").font(.system(size: z(13), weight: .medium)).lineLimit(1).minimumScaleFactor(0.7).foregroundColor(r.1 < r.0 ? .verde : .gris)
                 }
             } else if inicio != nil {
@@ -306,10 +303,10 @@ struct RespirarView: View {
                     .padding(.horizontal, 6)
                 }
             } else {
-                Antes(icono: "flor", c: .morado, texto: "Inhala cuando crece y exhala cuando se achica. Son 2 minutos.", error: p.error) { p.empezar(); paso = 0; inicio = Date(); vibrar(.start) }
+                Antes(icono: "viento", c: .morado, texto: "Inhala cuando crece y exhala cuando se achica. Son 2 minutos.", error: p.error) { p.empezar(); paso = 0; inicio = Date(); vibrar(.start) }
             }
         }
-        .navigationTitle("Respirar")
+        .navigationTitle("Calma")
         .onReceive(latido) { t in ahora = t; avanzar() }
         .onDisappear { p.parar() }
         .onAppear { if Demo.fase == "midiendo" { inicio = Date(); paso = 0 }; if Demo.fase == "listo" { listo = (65, 61) } }
