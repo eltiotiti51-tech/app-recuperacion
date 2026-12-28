@@ -1,4 +1,5 @@
 //! Pide a Apple el permiso para instalar la app en el reloj, y la firma.
+#![allow(deprecated)]
 
 use std::path::Path;
 
@@ -77,7 +78,7 @@ impl Cuenta {
 
         // Nunca se anula el certificado de otro programa: eso dejaría de abrir sus apps.
         let ajenos: Vec<_> = sesion
-            .list_ios_certs(&equipo)
+            .list_all_development_certs(&equipo, DeveloperDeviceType::Ios)
             .await?
             .into_iter()
             .filter(|c| c.serial_number.is_some() && c.machine_name.as_deref() != Some(PROGRAMA))

@@ -1,13 +1,13 @@
 [package]
 name = "zenit-reloj"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2024"
 publish = false
 
 [dependencies]
-isideload = "=0.6.3"
+isideload = "=1.0.2"
 idevice = { version = "=0.1.68", default-features = false, features = ["ring", "usbmuxd", "companion_proxy", "pair", "installation_proxy"] }
-apple-codesign-quick = "0.1.0"
+apple-codesign-quick = "0.2.0"
 plist = "1.10"
 rootcause = "0.13.0"
 rustls = { version = "0.23", default-features = false, features = ["ring", "tls12", "std"] }
