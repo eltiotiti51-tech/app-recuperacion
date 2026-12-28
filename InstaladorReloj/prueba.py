@@ -35,12 +35,15 @@ def crear(c):
 
 def revisar(ruta):
     d = ruta.read_bytes()
-    assert d[:4] == bytes.fromhex("cafebabe"), "no es un programa doble"
+    if d[:4] == bytes.fromhex("cafebabe"):
+        partes = [struct.unpack(">iiIII", d[8 + 20 * i:28 + 20 * i])[2:4] for i in range(struct.unpack(">I", d[4:8])[0])]
+    else:
+        partes = [(0, len(d))]
     vistos = []
-    for i in range(struct.unpack(">I", d[4:8])[0]):
-        cpu, sub, ini, largo, _ = struct.unpack(">iiIII", d[8 + 20 * i:28 + 20 * i])
+    for ini, largo in partes:
         s = d[ini:ini + largo]
-        o, firma = 28, None
+        marca, cpu, sub = struct.unpack("<Iii", s[:12])
+        o, firma = {0xFEEDFACE: 28, 0xFEEDFACF: 32}[marca], None
         for _ in range(struct.unpack("<I", s[16:20])[0]):
             orden, n = struct.unpack("<II", s[o:o + 8])
             if orden == 0x1D:

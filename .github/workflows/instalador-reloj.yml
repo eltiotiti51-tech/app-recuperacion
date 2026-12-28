@@ -29,7 +29,11 @@ jobs:
           xcodebuild build -project Reloj/ZenitReloj.xcodeproj -scheme ZenitReloj -configuration Release -destination 'generic/platform=watchOS' -derivedDataPath dw \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | grep -E "error:|^\*\*"
           cd dw/Build/Products/Release-watchos
-          lipo -archs ZenitReloj.app/ZenitReloj | tee /dev/stderr | grep -q armv7k
+          # Solo la parte del Series 3, como hace Xcode al mandarla a un reloj.
+          lipo ZenitReloj.app/ZenitReloj -thin armv7k -output uno && mv uno ZenitReloj.app/ZenitReloj
+          chmod 755 ZenitReloj.app/ZenitReloj
+          test "$(lipo -archs ZenitReloj.app/ZenitReloj)" = armv7k
+          test ! -e ZenitReloj.app/Frameworks
           find ZenitReloj.app -type f | sort
           zip -qr "$GITHUB_WORKSPACE/reloj.zip" ZenitReloj.app
       - uses: actions/upload-artifact@v4
