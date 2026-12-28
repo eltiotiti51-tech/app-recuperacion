@@ -32,7 +32,7 @@ struct Icono: View {
 
 /// El círculo de rayitas de Zenit: sesenta marcas que se van encendiendo.
 struct Anillo<C: View>: View {
-    var f: Double, c: Color, icono: String?
+    var f: Double, c: Color, icono: String? = nil
     @ViewBuilder var centro: C
     var body: some View {
         GeometryReader { g in
