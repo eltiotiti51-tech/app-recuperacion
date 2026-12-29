@@ -18,6 +18,8 @@ final class Salud {
     static let energia = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned)!
     private static let reposo = HKQuantityType.quantityType(forIdentifier: .restingHeartRate)!
     private static let variabilidad = HKQuantityType.quantityType(forIdentifier: .heartRateVariabilitySDNN)!
+    /// Registro en cero donde Zenit del iPhone adjunta el resumen del día.
+    private static let puente = HKQuantityType.quantityType(forIdentifier: .dietaryChromium)!
     private static let sueno = HKObjectType.categoryType(forIdentifier: .sleepAnalysis)!
     static let porMinuto = HKUnit.count().unitDivided(by: .minute())
     /// Con esta marca Zenit distingue la medición del pulso de todo el día.
@@ -26,7 +28,7 @@ final class Salud {
     func pedir() async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
         let q = Set<HKSampleType>([Salud.pulso, Salud.energia, HKObjectType.workoutType()] + Anotable.allCases.map(\.tipo))
-        let leer = Set<HKObjectType>(q).union([Salud.reposo, Salud.variabilidad, Salud.sueno])
+        let leer = Set<HKObjectType>(q).union([Salud.reposo, Salud.variabilidad, Salud.sueno, Salud.puente])
         return await withCheckedContinuation { c in
             almacen.requestAuthorization(toShare: q, read: leer) { ok, _ in c.resume(returning: ok) }
         }
@@ -69,10 +71,17 @@ final class Salud {
         return await borrar(m)
     }
 
-    /// Lo que hay en Salud de esta mañana, sin estimar nada.
+    /// El resumen que dejó hoy el iPhone y, si no está, lo que haya en Salud. Nada se estima.
     func manana() async -> Manana {
         let hoy = Calendar.current.startOfDay(for: Date()), desde = hoy.addingTimeInterval(-6 * 3600)
         var m = Manana()
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let dia = (c.year ?? 0) * 10000 + (c.month ?? 0) * 100 + (c.day ?? 0)
+        let dejado: [HKQuantitySample] = await muestras(Salud.puente, hoy)
+        if let x = dejado.last(where: { ($0.metadata?["ZenitDia"] as? Int) == dia })?.metadata {
+            m = Manana(recuperacion: x["ZenitRecuperacion"] as? Int, sueno: x["ZenitSueno"] as? Int, hrv: x["ZenitHRV"] as? Int, pulso: x["ZenitPulso"] as? Int, dormir: x["ZenitDormir"] as? String)
+            if m.recuperacion != nil || m.sueno != nil { return m }
+        }
         let noche: [HKCategorySample] = await muestras(Salud.sueno, desde)
         // 1 es dormido; desde 3 son las fases que agregó watchOS 9.
         let tramos = noche.filter { $0.value == 1 || $0.value >= 3 }.map { ($0.startDate, $0.endDate) }.sorted { $0.0 < $1.0 }
@@ -118,5 +127,5 @@ final class Salud {
     }
 }
 
-/// Sueño en minutos, HRV en ms y pulso en reposo.
-struct Manana: Equatable { var sueno: Int?, hrv: Int?, pulso: Int? }
+/// Sueño en minutos, HRV en ms, pulso en reposo y la hora que conviene para dormir.
+struct Manana: Equatable { var recuperacion: Int?, sueno: Int?, hrv: Int?, pulso: Int?, dormir: String? }

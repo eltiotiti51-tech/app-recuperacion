@@ -140,6 +140,7 @@ final class Estado: ObservableObject {
             Archivo.guardar(r, "resultado.json")
             publicar()
             await Avisos.programar(r, registro)
+            if let d = r.hoy, d.dia == hoy { await salud.dejarParaReloj(d, dormir: r.dormirCerca.map { F.horaNoche($0) }) }
             // Con la app abierta no se espera la red; en segundo plano sí, o el iPhone la corta antes.
             let envio = Task { await Domo.enviar(r, registro, hoy: hoy) }
             if UIApplication.shared.applicationState == .background { await envio.value }

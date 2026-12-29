@@ -1,7 +1,7 @@
 import Foundation
 import HealthKit
 
-/// Lee Salud. Nunca escribe en ella.
+/// Lee Salud. Lo único que escribe es el resumen del día para la app del reloj.
 struct Salud {
     private let almacen = HKHealthStore()
 
@@ -16,7 +16,34 @@ struct Salud {
         var tipos: Set<HKObjectType> = [HKSeriesType.heartbeat(), HKObjectType.workoutType(), HKCategoryType(.sleepAnalysis), HKCategoryType(.mindfulSession)]
         Salud.cantidades.forEach { tipos.insert(HKQuantityType($0)) }
         if let n = HKObjectType.characteristicType(forIdentifier: .dateOfBirth) { tipos.insert(n) }
-        try await almacen.requestAuthorization(toShare: [], read: tipos)
+        try await almacen.requestAuthorization(toShare: [Salud.puente], read: tipos)
+    }
+
+    /// Las dos apps se instalan con cuentas distintas y no pueden hablarse: Salud es lo único que comparten.
+    /// Va un registro de cromo en cero, que no suma nada, con el resumen adjunto.
+    static let puente = HKQuantityType(.dietaryChromium)
+
+    /// Deja un solo registro por día y lo cambia solo si cambió algo.
+    func dejarParaReloj(_ d: ResumenDia, dormir: String?) async {
+        guard HKHealthStore.isHealthDataAvailable(), almacen.authorizationStatus(for: Salud.puente) == .sharingAuthorized else { return }
+        var m: [String: Any] = ["ZenitDia": d.dia]
+        if let v = d.recuperacion { m["ZenitRecuperacion"] = Int(v.rounded()) }
+        if let v = d.noche?.minutos { m["ZenitSueno"] = Int(v.rounded()) }
+        if let v = d.hrv?.valor { m["ZenitHRV"] = Int(v.rounded()) }
+        if let v = d.reposo?.valor ?? d.reposoPropio { m["ZenitPulso"] = Int(v.rounded()) }
+        if let dormir { m["ZenitDormir"] = dormir }
+        guard m.count > 1 else { return }
+        let firma = m.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ";")
+        guard UserDefaults.standard.string(forKey: "puente") != firma else { return }
+        let ahora = Date()
+        let nuevo = HKQuantitySample(type: Salud.puente, quantity: HKQuantity(unit: .gramUnit(with: .micro), doubleValue: 0), start: ahora, end: ahora, metadata: m)
+        do {
+            try await almacen.save(nuevo)
+            UserDefaults.standard.set(firma, forKey: "puente")
+            // Borra los anteriores, que solo pueden ser de esta app.
+            let viejos = NSCompoundPredicate(andPredicateWithSubpredicates: [HKQuery.predicateForObjects(from: HKSource.default()), HKQuery.predicateForObjects(withMetadataKey: "ZenitDia"), NSPredicate(format: "%K < %@", HKPredicateKeyPathStartDate, ahora as NSDate)])
+            _ = try? await almacen.deleteObjects(of: Salud.puente, predicate: viejos)
+        } catch {}
     }
 
     static let diasReloj = 14
@@ -24,7 +51,7 @@ struct Salud {
     /// Si una versión nueva lee algo que todavía no se ha preguntado.
     func faltaPreguntar() async -> Bool {
         let tipos = Set(Salud.cantidades.map { HKQuantityType($0) as HKObjectType })
-        return (try? await almacen.statusForAuthorizationRequest(toShare: [], read: tipos)) == .shouldRequest
+        return (try? await almacen.statusForAuthorizationRequest(toShare: [Salud.puente], read: tipos)) == .shouldRequest
     }
 
     /// La app del reloj marca sus mediciones para distinguirlas del pulso de todo el día.

@@ -86,7 +86,7 @@ enum Grupo: String, CaseIterable, Identifiable {
 
 /// Muestra todas las pantallas seguidas, en 38 mm, para revisarlas de una vez.
 private struct Pase: View {
-    private static let q: [(String, String?, Int?)] = [("pesas", "descanso", nil), ("anotar", nil, nil), ("pulso", "listo", 5), ("pesas", nil, nil), ("pesas", "midiendo", nil), ("inicio", "sinsueno", 8), ("inicio", nil, 7), ("inicio", nil, 15), ("inicio", nil, 22), ("menu", nil, nil), ("Medir", nil, nil), ("Entrenar", nil, nil), ("Descanso", nil, nil),
+    private static let q: [(String, String?, Int?)] = [("pesas", "descanso", nil), ("anotar", nil, nil), ("pulso", "listo", 5), ("pesas", nil, nil), ("pesas", "midiendo", nil), ("inicio", "sinsueno", 8), ("inicio", nil, 7), ("inicio", "sin88", 7), ("inicio", nil, 15), ("inicio", nil, 22), ("menu", nil, nil), ("Medir", nil, nil), ("Entrenar", nil, nil), ("Descanso", nil, nil),
         ("pulso", nil, nil), ("pulso", "midiendo", nil), ("pulso", "listo", 6), ("pulso", "listo", nil), ("depie", nil, nil), ("depie", "midiendo", nil), ("depie", "listo", nil), ("reflejos", nil, nil), ("reflejos", "midiendo", nil), ("reflejos", "listo", nil),
         ("bajada", nil, nil), ("bajada", "midiendo", nil), ("bajada", "listo", nil), ("siesta", nil, nil), ("siesta", "midiendo", nil), ("respirar", nil, nil), ("respirar", "midiendo", nil), ("respirar", "listo", nil),
         ("pesas", "listo", nil)]
@@ -168,9 +168,9 @@ private struct Ahora: View {
                     una(.pesas, "Empezar")
                     Button { abierta = "anotar" } label: { Fila(icono: "taza", c: .cafe, t: "Anotar") }.buttonStyle(.plain)
                 }
-            } else { una(.respirar, "Antes de dormir") }
+            } else { una(.respirar, m.dormir.map { "Duerme \($0)" } ?? "Antes de dormir") }
         }
-        .task { m = Demo.si ? (Demo.fase == "sinsueno" ? Manana(pulso: 52) : Manana(sueno: 472, hrv: 62, pulso: 52)) : await Salud.una.manana() }
+        .task { m = Demo.si ? (Demo.fase == "sinsueno" ? Manana(pulso: 52) : Manana(recuperacion: Demo.fase == "sin88" ? nil : 88, sueno: 472, hrv: 62, pulso: 52, dormir: "23:40")) : await Salud.una.manana() }
     }
 
     private func una(_ f: Funcion, _ d: String) -> some View {
@@ -179,19 +179,27 @@ private struct Ahora: View {
 
     /// Arriba el dato principal, abajo los que falten. Nada se estima: lo que no está en Salud no se muestra.
     private var manana: some View {
-        let q: [Funcion] = [.pulso, .depie, .reflejos], sigue = Demo.si ? .depie : q.first { Historial.deHoy($0.rawValue) == nil }
+        let q: [Funcion] = [.pulso, .reflejos], sigue = Demo.si ? .reflejos : q.first { Historial.deHoy($0.rawValue) == nil }
         return VStack(spacing: z(3)) {
             Text("Buenos días").font(.system(size: z(15), weight: .semibold)).foregroundColor(.verde).frame(maxWidth: .infinity, alignment: .leading)
             Button { abierta = (sigue ?? .pulso).rawValue } label: {
-                if let s = m.sueno { Anillo(f: Double(s) / 480, c: .morado, icono: "luna") { Cifra(v: "\(s / 60)h\(String(format: "%02d", s % 60))", d: "Sueño", t: 34, c: .morado) } }
+                if let r = m.recuperacion {
+                    let c: Color = r >= 67 ? .verde : r >= 34 ? .ambar : .rosa
+                    VStack(spacing: z(2)) {
+                        Anillo(f: Double(r) / 100, c: c) { Text("\(r)").font(.system(size: z(46), weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5) }
+                        Text("Recuperación").font(.system(size: z(13), weight: .semibold)).foregroundColor(c)
+                    }
+                }
+                else if let s = m.sueno { Anillo(f: Double(s) / 480, c: .morado, icono: "luna") { Cifra(v: "\(s / 60)h\(String(format: "%02d", s % 60))", d: "Sueño", t: 34, c: .morado) } }
                 else if let p = m.pulso { Anillo(f: 1, c: .rosa, icono: "corazon") { Cifra(v: "\(p)", d: "En reposo", t: 44, c: .rosa) } }
                 else { Anillo(f: 0, c: .rosa, icono: "corazon") { Cifra(v: "Pulso", d: "2 minutos", t: 24, c: .rosa) } }
             }
             .buttonStyle(.plain)
             HStack {
+                if m.recuperacion != nil, let s = m.sueno { chico("\(s / 60)h\(String(format: "%02d", s % 60))", "Sueño", .morado) }
                 if let v = m.hrv { chico("\(v)", "HRV", .celeste) }
-                if m.sueno != nil, let v = m.pulso { chico("\(v)", "Pulso", .rosa) }
-                chico(sigue?.nombre ?? "Listo", sigue == nil ? "Mañana" : "Sigue", .verde)
+                if m.recuperacion != nil || m.sueno != nil, let v = m.pulso { chico("\(v)", "Pulso", .rosa) }
+                if m.recuperacion == nil { chico(sigue?.nombre ?? "Listo", sigue == nil ? "Mañana" : "Sigue", .verde) }
             }
         }
     }

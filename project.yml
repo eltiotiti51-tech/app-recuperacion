@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.9.4"
-    CURRENT_PROJECT_VERSION: "16"
+    MARKETING_VERSION: "1.9.5"
+    CURRENT_PROJECT_VERSION: "17"
 targets:
   Recuperacion:
     type: application
@@ -32,6 +32,7 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
+        NSHealthUpdateUsageDescription: Deja en Salud un registro diario con tu recuperación, sueño, variabilidad y pulso, para que Zenit del reloj los muestre.
         NSHealthShareUsageDescription: Lee tu pulso, variabilidad cardiaca, sueño, sesiones de Respirar y actividad para calcular tu recuperación. Todo se calcula en tu iPhone.
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [cl.casanueva.recuperacion.actualizar]
