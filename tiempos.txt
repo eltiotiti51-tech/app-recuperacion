@@ -1,0 +1,9 @@
+Xcode 26.3
+Build version 17C529
+** BUILD SUCCEEDED **
+armv7k arm64_32 arm64
+8.0
+Assets.car
+Info.plist
+PkgInfo
+ZenitReloj
