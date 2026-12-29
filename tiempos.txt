@@ -1,0 +1,4 @@
+resumen: 3 s
+diario: 3 s
+malo: 21 s
+influir: 15 s
